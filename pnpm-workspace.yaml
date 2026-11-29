@@ -1,8 +1,14 @@
 allowBuilds:
   esbuild: true
+# 原生依赖（esbuild / rollup）按平台拆成可选依赖，pnpm 只安装这里列出的平台。
+# 只写 win32 时，linux 构建机（GitHub Actions、Cloudflare Workers）拿不到
+# @rollup/rollup-linux-x64-gnu 与 @esbuild/linux-x64，`vite build` 会崩在
+# "Cannot find module @rollup/rollup-linux-x64-gnu"。开发机（win32）与构建机（linux）
+# 都要列上，cpu 同时保留 arm64 / x64 以兼容 arm64 构建镜像。
 supportedArchitectures:
   os:
     - win32
+    - linux
   cpu:
     - arm64
     - x64
