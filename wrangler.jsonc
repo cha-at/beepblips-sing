@@ -1,0 +1,17 @@
+// Cloudflare Workers 部署配置（纯静态资源站，无 Worker 入口）。
+// 这个文件必须存在：Workers Builds 的部署命令是 `npx wrangler deploy`，
+// 仓库里没有 wrangler 配置时 wrangler 会走 create-cloudflare 交互向导，
+// 在 CI 里尝试 `pnpm add wrangler @cloudflare/vite-plugin`，被 pnpm 的
+// 构建脚本审批策略拦下（ERROR Ignored build scripts: workerd）而失败。
+{
+  "$schema": "https://unpkg.com/wrangler@4.169.1/config-schema.json",
+  "name": "beepblips-sing",
+  "compatibility_date": "2026-11-27",
+  "observability": {
+    "enabled": true,
+  },
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+  },
+}

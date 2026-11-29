@@ -15,3 +15,6 @@ tests/fixtures/ust-real/
 
 # 构建临时目录（见 scripts/build.mjs）
 .tmp/
+
+# wrangler 本地状态与缓存
+.wrangler/
