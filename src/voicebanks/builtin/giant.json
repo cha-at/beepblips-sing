@@ -1,0 +1,48 @@
+{
+  "format": "bbvb",
+  "version": 1,
+  "barcode": "giant",
+  "name": "giant",
+  "author": "beepblips",
+  "license": "MIT",
+  "engine": {
+    "name": "beepblips",
+    "version": "1.0.0"
+  },
+  "voice": {
+    "register": 38,
+    "tempo": 4.4,
+    "formantScale": 0.72,
+    "tilt": 0.7,
+    "breath": 0.06,
+    "jitter": 0.05,
+    "vibrato": {
+      "rate": 4.2,
+      "depth": 0.02,
+      "onset": 0.12
+    },
+    "source": "saw",
+    "pulseWidth": 0.3,
+    "articulation": {
+      "consonant": 1.2,
+      "attack": 0.01,
+      "release": 0.05
+    },
+    "drive": 2.4,
+    "gain": 0.62,
+    "reverb": 0.1,
+    "contours": {
+      "decline": [
+        0.5,
+        -2.5
+      ],
+      "comma": 0.7,
+      "question": 3,
+      "exclaim": 1.2,
+      "statement": -3.5,
+      "ellipsis": -5,
+      "accent": 1.4,
+      "cjkAccent": 0.9
+    }
+  }
+}

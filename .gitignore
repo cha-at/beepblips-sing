@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.local
+.DS_Store
+
+# 临时脚本
+scratch-*
+
+# 仅本地使用，不随仓库分发
+specs/
+tests/fixtures/ust-real/
+
+# 构建临时目录（见 scripts/build.mjs）
+.tmp/

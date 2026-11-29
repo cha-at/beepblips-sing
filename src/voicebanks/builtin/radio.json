@@ -1,0 +1,48 @@
+{
+  "format": "bbvb",
+  "version": 1,
+  "barcode": "radio",
+  "name": "radio",
+  "author": "beepblips",
+  "license": "MIT",
+  "engine": {
+    "name": "beepblips",
+    "version": "1.0.0"
+  },
+  "voice": {
+    "register": 60,
+    "tempo": 7.8,
+    "formantScale": 0.92,
+    "tilt": 0.15,
+    "breath": 0.02,
+    "jitter": 0,
+    "vibrato": {
+      "rate": 0,
+      "depth": 0,
+      "onset": 0
+    },
+    "source": "pulse",
+    "pulseWidth": 0.5,
+    "articulation": {
+      "consonant": 1.3,
+      "attack": 0.002,
+      "release": 0.015
+    },
+    "drive": 6,
+    "gain": 0.35,
+    "reverb": 0.05,
+    "contours": {
+      "decline": [
+        0.3,
+        -0.8
+      ],
+      "comma": 0.3,
+      "question": 2,
+      "exclaim": 0.6,
+      "statement": -1.5,
+      "ellipsis": -2.5,
+      "accent": 0.6,
+      "cjkAccent": 0.3
+    }
+  }
+}

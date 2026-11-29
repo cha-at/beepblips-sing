@@ -1,0 +1,10 @@
+allowBuilds:
+  esbuild: true
+supportedArchitectures:
+  os:
+    - win32
+  cpu:
+    - arm64
+    - x64
+minimumReleaseAgeExclude:
+  - '@monoiar/beepblips@1.0.0'

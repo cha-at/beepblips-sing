@@ -1,0 +1,66 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Plan 构建 > 关键字段快照稳定 1`] = `
+[
+  {
+    "amp": 1,
+    "moras": 1,
+    "nasalOnly": null,
+    "onset": "stop",
+    "phraseId": 0,
+    "pitch": [
+      -14,
+    ],
+    "t0": 0,
+    "t1": 0.5,
+    "vowels": [
+      "a",
+    ],
+  },
+  {
+    "amp": 1,
+    "moras": 1,
+    "nasalOnly": null,
+    "onset": "nasal",
+    "phraseId": 0,
+    "pitch": [
+      -10,
+    ],
+    "t0": 0.5,
+    "t1": 0.75,
+    "vowels": [
+      "a",
+    ],
+  },
+  {
+    "amp": 1,
+    "moras": 1,
+    "nasalOnly": null,
+    "onset": "none",
+    "phraseId": 0,
+    "pitch": [
+      -7,
+    ],
+    "t0": 0.75,
+    "t1": 1,
+    "vowels": [
+      "a",
+    ],
+  },
+  {
+    "amp": 1,
+    "moras": null,
+    "nasalOnly": null,
+    "onset": "nasal",
+    "phraseId": 1,
+    "pitch": [
+      -5,
+    ],
+    "t0": 1.25,
+    "t1": 1.75,
+    "vowels": [
+      "i",
+    ],
+  },
+]
+`;

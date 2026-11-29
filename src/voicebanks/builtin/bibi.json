@@ -1,0 +1,48 @@
+{
+  "format": "bbvb",
+  "version": 1,
+  "barcode": "bibi",
+  "name": "bibi",
+  "author": "beepblips",
+  "license": "MIT",
+  "engine": {
+    "name": "beepblips",
+    "version": "1.0.0"
+  },
+  "voice": {
+    "register": 74,
+    "tempo": 7,
+    "formantScale": 1.18,
+    "tilt": 0.45,
+    "breath": 0.05,
+    "jitter": 0.1,
+    "vibrato": {
+      "rate": 5.6,
+      "depth": 0.009,
+      "onset": 0.09
+    },
+    "source": "saw",
+    "pulseWidth": 0.3,
+    "articulation": {
+      "consonant": 1,
+      "attack": 0.006,
+      "release": 0.026
+    },
+    "drive": 2,
+    "gain": 0.45,
+    "reverb": 0,
+    "contours": {
+      "decline": [
+        1,
+        -1.5
+      ],
+      "comma": 1.2,
+      "question": 5,
+      "exclaim": 1.5,
+      "statement": -2.5,
+      "ellipsis": -4.5,
+      "accent": 1.5,
+      "cjkAccent": 1
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "format": "bbvb",
+  "version": 1,
+  "barcode": "cat",
+  "name": "cat",
+  "author": "beepblips",
+  "license": "MIT",
+  "engine": {
+    "name": "beepblips",
+    "version": "1.0.0"
+  },
+  "voice": {
+    "register": 90,
+    "tempo": 10.5,
+    "formantScale": 1.42,
+    "tilt": 0.3,
+    "breath": 0.06,
+    "jitter": 0.2,
+    "vibrato": {
+      "rate": 7.5,
+      "depth": 0.02,
+      "onset": 0.04
+    },
+    "source": "saw",
+    "pulseWidth": 0.3,
+    "articulation": {
+      "consonant": 1.05,
+      "attack": 0.004,
+      "release": 0.018
+    },
+    "drive": 1.8,
+    "gain": 0.34,
+    "reverb": 0,
+    "contours": {
+      "decline": [
+        1.4,
+        -1.2
+      ],
+      "comma": 1.8,
+      "question": 7,
+      "exclaim": 2.2,
+      "statement": -2.2,
+      "ellipsis": -4,
+      "accent": 2,
+      "cjkAccent": 1.5
+    }
+  }
+}
