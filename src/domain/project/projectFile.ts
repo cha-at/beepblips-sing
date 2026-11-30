@@ -1,5 +1,5 @@
 import { APP_VERSION } from '../../version';
-import type { Project } from './types';
+import { PROJECT_VERSION, type Project } from './types';
 import { assertValidProject, validateProject, type ValidationIssue } from './validate';
 
 /** .bbsong 文件上限 10 MiB。 */
@@ -33,7 +33,7 @@ export function serializeProject(project: Project, options: SerializeOptions = {
   const now = options.now ?? new Date();
   const payload: Project = {
     format: 'bbsong',
-    version: 1,
+    version: PROJECT_VERSION,
     title: project.title,
     voicebank: project.voicebank,
     ppq: project.ppq,
@@ -47,6 +47,10 @@ export function serializeProject(project: Project, options: SerializeOptions = {
       midi: note.midi,
       lyric: note.lyric,
       velocity: note.velocity,
+      ...(note.pitchCurve && note.pitchCurve.length > 0
+        ? { pitchCurve: note.pitchCurve.map(([progress, semitones]) => [progress, semitones]) }
+        : {}),
+      ...(note.glideIn !== undefined && note.glideIn > 0 ? { glideIn: note.glideIn } : {}),
     })),
     settings: { ...project.settings },
     app: { name: 'beepblips-sing', version: options.appVersion ?? APP_VERSION },

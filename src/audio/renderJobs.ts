@@ -1,4 +1,4 @@
-import { render, toWav } from '@monoiar/beepblips';
+import { getEngine } from '../engine';
 import { buildPlan } from '../domain/plan/buildPlan';
 import { secondsAtTick } from '../domain/time/tempoMap';
 import { validateProject } from '../domain/project/validate';
@@ -32,6 +32,7 @@ export function executeRenderRequest(request: RenderRequest): {
       };
     }
 
+    const engine = getEngine(validation.project.settings.engine);
     const plan = buildPlan(validation.project, request.voice);
     if (plan.events.length === 0) {
       return {
@@ -44,7 +45,7 @@ export function executeRenderRequest(request: RenderRequest): {
       };
     }
 
-    const rendered = render(plan, {
+    const rendered = engine.render(plan, {
       voice: request.voice,
       sampleRate: request.options.sampleRate,
       normalize: request.options.normalize,
@@ -80,7 +81,7 @@ export function executeRenderRequest(request: RenderRequest): {
         : null,
       request.options.masterGain,
     );
-    const bytes = toWav(samples, request.options.sampleRate);
+    const bytes = engine.toWav(samples, request.options.sampleRate);
     return {
       response: {
         id: request.id,

@@ -4,7 +4,7 @@ import { AppSession } from '../../src/app/session';
 import { EditorShell } from '../../src/components/editor/EditorShell';
 import { makeNote, makeProject } from '../fixtures/projects';
 
-function setup(voicebank = 'bibi') {
+function setup(voicebank = 'reso') {
   const session = new AppSession({
     persistence: null,
     project: makeProject({ notes: [makeNote({ id: 'a' })], voicebank }),
@@ -18,7 +18,7 @@ describe('音色选择与缺失流程', () => {
     setup();
     const sidebar = screen.getByRole('complementary', { name: '当前音色' });
     await waitFor(() => expect(within(sidebar).getByText('内置')).toBeTruthy());
-    expect(within(sidebar).getByText('bibi')).toBeTruthy();
+    expect(within(sidebar).getByText('reso')).toBeTruthy();
   });
 
   it('缺失音色显示横幅，选择内置音色后恢复', async () => {

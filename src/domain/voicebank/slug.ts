@@ -2,7 +2,7 @@
 
 /** 内置音色 barcode（保留值，不可用作自定义音色）。 */
 export const BUILTIN_BARCODES = [
-  'bibi',
+  'reso',
   'warm',
   'robot',
   'squeak',
@@ -28,6 +28,7 @@ export function isValidSlug(value: unknown): value is string {
   return typeof value === 'string' && SLUG_PATTERN.test(value);
 }
 
+/** 内置保留 barcode。 */
 export function isBuiltinBarcode(value: string): value is BuiltinBarcode {
   return (BUILTIN_BARCODES as readonly string[]).includes(value);
 }

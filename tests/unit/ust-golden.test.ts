@@ -10,7 +10,7 @@ const load = (name: string): Uint8Array => new Uint8Array(readRealUst(name));
 describe.skipIf(!hasAllRealUsts())('UST 真实夹具 golden', () => {
   it('F11 demo-for-format-ref.ust：4 音符、1140 ticks、+ 延续、版本缺失、表情字段忽略', () => {
     const { project, report } = importUstBytes(load('demo-for-format-ref.ust'), {
-      voicebank: 'bibi',
+      voicebank: 'reso',
       fileName: 'demo-for-format-ref.ust',
       now: NOW,
     });
@@ -37,7 +37,7 @@ describe.skipIf(!hasAllRealUsts())('UST 真实夹具 golden', () => {
 
   it('F12 rusino - looping the rooms.ust：344 段、123360 ticks、罗马音判 ja', () => {
     const { project, report } = importUstBytes(load('rusino - looping the rooms.ust'), {
-      voicebank: 'bibi',
+      voicebank: 'reso',
       fileName: 'rusino - looping the rooms.ust',
       now: NOW,
     });
@@ -57,7 +57,7 @@ describe.skipIf(!hasAllRealUsts())('UST 真实夹具 golden', () => {
 
   it('F13 ぺぽよ - 拝啓.ust：247 段、95520 ticks、含 i R', () => {
     const { project, report } = importUstBytes(load('ぺぽよ - 拝啓.ust'), {
-      voicebank: 'bibi',
+      voicebank: 'reso',
       fileName: 'ぺぽよ - 拝啓.ust',
       now: NOW,
     });
@@ -76,7 +76,7 @@ describe.skipIf(!hasAllRealUsts())('UST 真实夹具 golden', () => {
     const names = REAL_UST_NAMES;
     const summary = names.map((name) => {
       const { project, report } = importUstBytes(load(name), {
-        voicebank: 'bibi',
+        voicebank: 'reso',
         fileName: name,
         now: NOW,
       });

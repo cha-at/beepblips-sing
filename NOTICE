@@ -6,8 +6,13 @@ beepblips-sing（应用本体）以 **AGPL-3.0-or-later** 发布，完整条款�
 
 ### @monoiar/beepblips 1.0.0 — MIT
 
-合成引擎。内置 10 个音色（`VOICES`）由该包的预设派生，同样按 MIT 归属。
+合成引擎。内置 10 个音色（`VOICES`）由该包与 ext 的预设派生，同样按 MIT 归属。
 主页：https://monoiar.github.io/beepblips/ · 仓库：https://github.com/MonoIAR/beepblips
+
+### @monoiar/beepblips-ext 0.1.0 — MIT
+
+默认合成引擎（`beepblips` 的 fork：日语 25 辅音音素、`pitchCurve`/`glide`/`tie` 与 `sing()`）。内置 `reso` 音色即该包的 `reso` 预设。按 MIT 归属；原始版权声明保留在包的 `LICENSE` 与引擎头注释中。
+主页：https://monoiar.github.io/beepblips/ · 仓库：https://github.com/MonoIAR/beepblips（`packages/beepblips-ext`）
 
 ```
 MIT License
@@ -40,7 +45,8 @@ SOFTWARE.
 | 包 | 版本 | 许可 | 用途 |
 | --- | --- | --- | --- |
 | `react` / `react-dom` | 19.3.1 | MIT | 界面 |
-| `@monoiar/beepblips` | 1.0.0 | MIT | 合成引擎与内置音色 |
+| `@monoiar/beepblips-ext` | 0.1.0 | MIT | 默认合成引擎与内置音色 |
+| `@monoiar/beepblips` | 1.0.0 | MIT | 经典合成引擎 |
 
 ### 开发与测试
 

@@ -1,5 +1,13 @@
 import type { Note } from '../project/types';
 import { PPQ } from '../project/types';
+import { addCurvePoint, moveCurvePoint, removeCurvePoint } from '../pitch/curve';
+import {
+  curvePointsForNote,
+  hitCurveBand,
+  hitCurvePoint,
+  progressAtX,
+  semitonesAtY,
+} from './curveHit';
 import {
   clampMidi,
   clampMove,
@@ -32,6 +40,8 @@ export interface InteractionEnv {
   selection: readonly string[];
   snap?: number;
   ppq?: number;
+  /** 音高曲线编辑模式；仅当 selection 恰好一个音符时生效。 */
+  curveMode?: boolean;
 }
 
 export type RollAction =
@@ -68,6 +78,13 @@ export type DragState =
     }
   | { kind: 'resize'; id: string; edge: 'left' | 'right'; base: Note; started: boolean }
   | {
+      kind: 'curve';
+      noteId: string;
+      index: number;
+      base: Note;
+      started: boolean;
+    }
+  | {
       kind: 'pan';
       originX: number;
       originY: number;
@@ -89,6 +106,13 @@ function hitAt(input: PointerInput, env: InteractionEnv): Hit {
     snap: snapOf(env),
     selection: env.selection,
   });
+}
+
+/** 曲线模式下当前可编辑的音符（必须恰好选中一个）。 */
+function curveTarget(env: InteractionEnv): Note | null {
+  if (!env.curveMode || env.selection.length !== 1) return null;
+  const id = env.selection[0];
+  return env.notes.find((note) => note.id === id) ?? null;
 }
 
 /** 空白拖拽框选范围（吸附到网格）。 */
@@ -132,6 +156,18 @@ export function onPointerDown(
     };
   }
   if (input.button !== 0) return { state: IDLE, actions };
+
+  // 曲线模式：先命中控制点，命中则进入曲线拖拽（不改变选择）。
+  const curveNote = curveTarget(env);
+  if (curveNote) {
+    const index = hitCurvePoint(input, curveNote, env.viewport, env.ppq ?? PPQ);
+    if (index !== null) {
+      return {
+        state: { kind: 'curve', noteId: curveNote.id, index, base: curveNote, started: false },
+        actions,
+      };
+    }
+  }
 
   const hit = hitAt(input, env);
 
@@ -280,6 +316,21 @@ export function onPointerMove(
       });
       return { state: { ...state, started: true }, actions };
     }
+    case 'curve': {
+      if (!state.started) actions.push({ type: 'beginTransaction', label: '编辑音高曲线' });
+      const points = moveCurvePoint(
+        curvePointsForNote(state.base),
+        state.index,
+        progressAtX(state.base, input.x, env.viewport, ppq),
+        semitonesAtY(state.base, input.y, env.viewport),
+      );
+      actions.push({
+        type: 'changeNotes',
+        label: '编辑音高曲线',
+        changes: [{ id: state.noteId, pitchCurve: points }],
+      });
+      return { state: { ...state, started: true }, actions };
+    }
     case 'playhead': {
       actions.push({ type: 'setPlayhead', tick: snapTick(input.tick, snap) });
       return { state, actions };
@@ -305,6 +356,12 @@ export function onPointerUp(
   switch (state.kind) {
     case 'move':
     case 'resize':
+    case 'curve':
+      if (state.kind === 'curve') {
+        if (!state.started) return { state: IDLE, actions: [] };
+        actions.push({ type: 'commitTransaction' });
+        return { state: IDLE, actions };
+      }
       if (state.kind === 'move' && !state.moved) {
         // 单击选中：不产生事务
         return { state: IDLE, actions: [] };
@@ -335,19 +392,53 @@ export function onPointerUp(
 
 /** Esc/pointercancel：取消当前事务并回到 idle。 */
 export function cancelInteraction(state: DragState): RollAction[] {
-  if (state.kind === 'move' || state.kind === 'resize') {
+  if (state.kind === 'move' || state.kind === 'resize' || state.kind === 'curve') {
     return [{ type: 'cancelTransaction' }];
   }
   return [];
 }
 
-/** 双击：已有音符时交给歌词编辑；空白处创建音符。 */
-export function onDoubleClick(
-  input: PointerInput,
-  env: InteractionEnv,
-): { kind: 'edit-lyric'; id: string } | { kind: 'create'; note: Note } | null {
+export type DoubleClickResult =
+  | { kind: 'edit-lyric'; id: string }
+  | { kind: 'create'; note: Note }
+  | {
+      kind: 'curve-change';
+      label: string;
+      changes: Array<Pick<Note, 'id'> & Partial<Note>>;
+    };
+
+/** 双击：曲线模式下优先增删控制点；否则歌词编辑/新建。 */
+export function onDoubleClick(input: PointerInput, env: InteractionEnv): DoubleClickResult | null {
   const snap = snapOf(env);
   const hit = hitAt(input, env);
+  const curveNote = curveTarget(env);
+
+  if (curveNote) {
+    const pointIndex = hitCurvePoint(input, curveNote, env.viewport, env.ppq ?? PPQ);
+    if (pointIndex !== null) {
+      const points = curvePointsForNote(curveNote);
+      const next = removeCurvePoint(points, pointIndex);
+      if (!next) return null;
+      return {
+        kind: 'curve-change',
+        label: '删除音高控制点',
+        changes: [{ id: curveNote.id, pitchCurve: next }],
+      };
+    }
+
+    const band = hitCurveBand(input, curveNote, env.viewport, env.ppq ?? PPQ);
+    const onSelectedNote = hit.kind === 'note' && hit.id === curveNote.id;
+    if (band && (onSelectedNote || hit.kind === 'empty')) {
+      const next = addCurvePoint(curvePointsForNote(curveNote), band.progress, band.semitones);
+      if (!next) return null;
+      return {
+        kind: 'curve-change',
+        label: '添加音高控制点',
+        changes: [{ id: curveNote.id, pitchCurve: next }],
+      };
+    }
+  }
+
   if (hit.kind === 'note') return { kind: 'edit-lyric', id: hit.id };
   if (hit.kind !== 'empty') return null;
 

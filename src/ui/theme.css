@@ -1073,6 +1073,64 @@ select {
   gap: 6px;
   margin-bottom: 10px;
 }
+
+.inspector__curve {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.inspector__curve-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.inspector__curve-table {
+  table-layout: fixed;
+}
+
+.inspector__curve-col--progress {
+  width: 38%;
+}
+
+.inspector__curve-col--semitones {
+  width: 38%;
+}
+
+.inspector__curve-col--action {
+  width: 24%;
+}
+
+.inspector__curve-table tbody tr {
+  cursor: default;
+}
+
+.inspector__curve-table td {
+  padding: 3px 4px;
+  white-space: normal;
+}
+
+.inspector__curve-table .inspector__field {
+  margin: 0;
+}
+
+.inspector__field--compact {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.inspector__field--compact .inspector__hint {
+  grid-column: 1;
+  min-height: 0;
+}
+
+.inspector__curve-table .btn--icon {
+  padding: 2px 6px;
+}
+
 /* ---------- 音色库 ---------- */
 
 .voicebank__search {

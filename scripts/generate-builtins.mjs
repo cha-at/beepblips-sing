@@ -1,23 +1,25 @@
 #!/usr/bin/env node
 /**
- * 从 @monoiar/beepblips 的 VOICES 生成内置 .bbvb。
+ * 从 @monoiar/beepblips-ext 的 VOICES 生成内置 .bbvb。
+ * 内置 barcode 与 ext 预设一一对应。
  * 用法：node scripts/generate-builtins.mjs [--check]
  */
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { VOICES } from '@monoiar/beepblips';
+import { VOICES } from '@monoiar/beepblips-ext';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const enginePkg = require('@monoiar/beepblips/package.json');
+const enginePkg = require('@monoiar/beepblips-ext/package.json');
+const ENGINE_NAME = 'beepblips-ext';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'src', 'voicebanks', 'builtin');
 const checkOnly = process.argv.includes('--check');
 
 const BARCODES = [
-  'bibi',
+  'reso',
   'warm',
   'robot',
   'squeak',
@@ -40,7 +42,7 @@ export function buildRecord(barcode) {
     name: displayName(barcode),
     author: 'beepblips',
     license: 'MIT',
-    engine: { name: 'beepblips', version: enginePkg.version },
+    engine: { name: ENGINE_NAME, version: enginePkg.version },
     voice: structuredClone(voice),
   };
 }

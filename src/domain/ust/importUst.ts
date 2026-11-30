@@ -1,3 +1,4 @@
+import type { EngineId } from '../../engine/types';
 import type { Project } from '../project/types';
 import { decodeUst, UstDecodeError } from './decode';
 import { convertUst, type ConvertOptions } from './convert';
@@ -24,6 +25,8 @@ export interface ImportUstOptions {
   encoding?: UstEncoding;
   /** 歌词语言：'auto' 使用自动检测，或用户覆盖。 */
   lyricLanguage?: 'auto' | 'ja' | 'zh';
+  /** 目标合成引擎；缺省 beepblips-ext。 */
+  engine?: EngineId;
   now?: Date;
   appVersion?: string;
 }
@@ -53,6 +56,7 @@ export function importUstBytes(bytes: Uint8Array, options: ImportUstOptions): Im
     voicebank: options.voicebank,
     fileName: options.fileName,
     lyricLanguage: options.lyricLanguage ?? 'auto',
+    ...(options.engine ? { engine: options.engine } : {}),
     fileSize: bytes.length,
     encoding: decoded.encoding,
     ...(options.now ? { now: options.now } : {}),

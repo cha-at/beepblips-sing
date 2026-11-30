@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { Voice } from '@monoiar/beepblips';
+import type { Voice } from '../../engine/types';
 import {
   createDraft,
   draftToRecord,

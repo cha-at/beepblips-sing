@@ -1,4 +1,6 @@
 import { strings } from '../../ui/strings';
+import { engineShortLabel } from '../../ui/labels';
+import type { EngineId } from '../../engine/types';
 import type { SaveState } from './Header';
 
 export interface StatusBarProps {
@@ -6,6 +8,8 @@ export interface StatusBarProps {
   durationLabel: string;
   problemCount: number;
   voicebank: string;
+  /** 当前合成引擎；未接线时不显示。 */
+  engine?: EngineId;
   saveState: SaveState;
   onOpenDiagnostics?: () => void;
 }
@@ -22,6 +26,7 @@ export function StatusBar({
   durationLabel,
   problemCount,
   voicebank,
+  engine,
   saveState,
   onOpenDiagnostics,
 }: StatusBarProps) {
@@ -51,6 +56,11 @@ export function StatusBar({
       <span className="statusbar__item statusbar__item--dim">
         {strings.statusbar.voice} <strong>{voicebank}</strong>
       </span>
+      {engine ? (
+        <span className="statusbar__item statusbar__item--dim" data-testid="statusbar-engine">
+          {strings.statusbar.engine} <strong>{engineShortLabel(engine)}</strong>
+        </span>
+      ) : null}
       <span className="statusbar__spacer" />
       <span className="statusbar__state" data-state={saveState}>
         {strings.statusbar.save}: {SAVE_LABEL[saveState]}

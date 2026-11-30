@@ -4,6 +4,7 @@ import {
   MIN_BPM,
   lastNoteEnd,
   withEndTick,
+  withEngine,
   withLyricLanguage,
   withMasterGain,
   withNormalize,
@@ -12,9 +13,10 @@ import {
   withTimeSignature,
   withoutTempo,
 } from '../../domain/project/settings';
+import { ENGINE_ORDER } from '../../engine';
 import { formatPosition } from '../../domain/roll/geometry';
 import { strings } from '../../ui/strings';
-import { lyricLanguageLabel } from '../../ui/labels';
+import { engineLabel, lyricLanguageLabel } from '../../ui/labels';
 import { NumberInput } from '../ui/NumberInput';
 
 export interface ProjectSettingsProps {
@@ -32,6 +34,27 @@ export function ProjectSettings({ project, playheadTick, onChange }: ProjectSett
 
   return (
     <div className="settings">
+      <div className="inspector__field">
+        <label className="inspector__label" htmlFor="setting-engine">
+          {strings.projectSettings.engine}
+        </label>
+        <select
+          id="setting-engine"
+          value={project.settings.engine}
+          onChange={(event) => {
+            const engine = event.target.value as Project['settings']['engine'];
+            onChange((current) => withEngine(current, engine), '切换合成引擎');
+          }}
+        >
+          {ENGINE_ORDER.map((engine) => (
+            <option key={engine} value={engine}>
+              {engineLabel(engine)}
+            </option>
+          ))}
+        </select>
+        <span className="inspector__hint">{strings.projectSettings.engineHint}</span>
+      </div>
+
       <NumberInput
         label={strings.projectSettings.tempo}
         value={Math.round(baseTempo)}

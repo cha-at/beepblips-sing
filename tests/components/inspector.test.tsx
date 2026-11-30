@@ -82,7 +82,7 @@ describe('音符检查器', () => {
     setup();
     expect(screen.getByText('假名')).toBeTruthy();
     expect(screen.getByText('a')).toBeTruthy();
-    expect(screen.getByText('stop')).toBeTruthy();
+    expect(screen.getAllByText('塞音').length).toBeGreaterThan(0);
   });
 
   it('显示该音符的警告', () => {

@@ -11,7 +11,7 @@ export function findBuiltin(barcode: string): VoicebankEntry | undefined {
   return BUILTIN_ENTRIES.find((entry) => entry.record.barcode === barcode);
 }
 
-/** 缺失音色时用于试听的占位音色（bibi 副本，不写入工程）。 */
+/** 缺失音色时用于试听的占位音色（reso 副本，不写入工程）。 */
 export function placeholderEntry(): VoicebankEntry | undefined {
-  return findBuiltin('bibi');
+  return findBuiltin('reso');
 }

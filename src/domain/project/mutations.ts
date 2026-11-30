@@ -1,4 +1,5 @@
 import type { Note, Project } from './types';
+import { curvePointsEqual } from '../pitch/curve';
 
 export type NoteChange = Pick<Note, 'id'> & Partial<Omit<Note, 'id'>>;
 
@@ -16,7 +17,9 @@ export function applyNoteChanges(project: Project, changes: readonly NoteChange[
       next.length === note.length &&
       next.midi === note.midi &&
       next.lyric === note.lyric &&
-      next.velocity === note.velocity
+      next.velocity === note.velocity &&
+      next.glideIn === note.glideIn &&
+      curvePointsEqual(next.pitchCurve, note.pitchCurve)
     ) {
       return note;
     }

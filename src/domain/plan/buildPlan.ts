@@ -1,17 +1,31 @@
-import type { SyllableEvent, Voice } from '@monoiar/beepblips';
+import {
+  getEngine,
+  type Phonemes,
+  type PlannedEvent,
+  type PlannedSyllableEvent,
+  type Voice,
+} from '../../engine';
 import { LyricCache } from '../lyrics/cache';
 import { isContinuation, isSilent, isSyllable, type LyricResolution } from '../lyrics/types';
+import { curveToPlan } from '../pitch/curve';
 import type { Project } from '../project/types';
 import { assertValidProject } from '../project/validate';
 import { secondsAtTick } from '../time/tempoMap';
 import type { AppWarning } from '../warnings';
+import {
+  engineCapabilityWarnings,
+  glideNoPreviousWarning,
+  pitchCurveInactiveWarning,
+} from './engineWarnings';
 
-/** 与引擎 `RenderablePlan` 兼容的最小 Plan v1。 */
+/** 与两个引擎的 RenderablePlan 兼容的最小 Plan；version 由工程引擎决定。 */
 export interface BuiltPlan {
-  version: 1;
+  version: 1 | 2;
+  /** Plan v2 必填；v1 为 undefined。 */
+  tempo?: number;
   duration: number;
   text: string;
-  events: SyllableEvent[];
+  events: PlannedEvent[];
   /** 构建过程中产生的全部警告（带 noteId）。 */
   warnings: AppWarning[];
   /** 每个音符的解析警告，供检查器/状态栏使用。 */
@@ -38,8 +52,9 @@ export interface BuildPlanOptions {
 }
 
 /**
- * 工程 → Plan v1。
- * 静音音符（っ/R）、力度 0 与无法接续的延续音符不产生事件。
+ * 工程 → Plan（ext 为 v2，classic 为 v1）。
+ * 静音音符（っ/R）、力度 0 与无法接续的延续音符不产生事件；
+ * 曲线/滑入/连音/音素只在当前引擎支持时写入。
  */
 export function buildPlan(
   project: Project,
@@ -47,15 +62,31 @@ export function buildPlan(
   options: BuildPlanOptions = {},
 ): BuiltPlan {
   assertValidProject(project);
+  const engine = getEngine(project.settings.engine);
+  const capabilities = engine.capabilities;
   const cache = options.cache ?? new LyricCache();
   const language = project.settings.lyricLanguage;
+  const engineId = project.settings.engine;
   const endSeconds = secondsAtTick(project.endTick, project.tempoMap, project.ppq);
 
-  const events: SyllableEvent[] = [];
+  const events: PlannedEvent[] = [];
   const warnings: AppWarning[] = [];
   const noteWarnings = new Map<string, AppWarning[]>();
   const soundingNoteIds: string[] = [];
   const skippedNoteIds: string[] = [];
+
+  const addNoteWarning = (noteId: string, warning: AppWarning): void => {
+    const entry: AppWarning = warning.noteId === noteId ? warning : { ...warning, noteId };
+    warnings.push(entry);
+    const existing = noteWarnings.get(noteId);
+    if (existing) existing.push(entry);
+    else noteWarnings.set(noteId, [entry]);
+  };
+
+  for (const warning of engineCapabilityWarnings(project)) {
+    if (warning.noteId) addNoteWarning(warning.noteId, warning);
+    else warnings.push(warning);
+  }
 
   let previousSoundingEndTick: number | null = null;
   let previousResolution: LyricResolution | null = null;
@@ -64,25 +95,31 @@ export function buildPlan(
   let silentSincePreviousSounding = false;
 
   for (const note of project.notes) {
-    const resolution = cache.resolve(note.lyric, { language });
+    const resolution = cache.resolve(note.lyric, { language, engine: engineId });
     if (resolution.warnings.length > 0) {
-      noteWarnings.set(note.id, [...resolution.warnings]);
-      warnings.push(...resolution.warnings.map((warning) => ({ ...warning, noteId: note.id })));
+      for (const warning of resolution.warnings) addNoteWarning(note.id, warning);
     }
 
+    const hasCurve = note.pitchCurve !== undefined && note.pitchCurve.length > 0;
+
     if (isSilent(resolution)) {
+      if (hasCurve && capabilities.pitchCurve)
+        addNoteWarning(note.id, pitchCurveInactiveWarning(note.id));
       skippedNoteIds.push(note.id);
       silentSincePreviousSounding = true;
       continue;
     }
 
     if (note.velocity === 0) {
+      if (hasCurve && capabilities.pitchCurve)
+        addNoteWarning(note.id, pitchCurveInactiveWarning(note.id));
       skippedNoteIds.push(note.id);
       silentSincePreviousSounding = true;
       continue;
     }
 
     let effective: ResolutionForEvent | null = null;
+    let onset: PlannedSyllableEvent['onset'] = { type: 'none' };
 
     if (isContinuation(resolution)) {
       const previousSounding = previousResolution;
@@ -98,8 +135,9 @@ export function buildPlan(
           message: '延续音符没有与之相邻的前一个发声音符，已静音',
           noteId: note.id,
         };
-        warnings.push(warning);
-        noteWarnings.set(note.id, [...(noteWarnings.get(note.id) ?? []), warning]);
+        addNoteWarning(note.id, warning);
+        if (hasCurve && capabilities.pitchCurve)
+          addNoteWarning(note.id, pitchCurveInactiveWarning(note.id));
         skippedNoteIds.push(note.id);
         silentSincePreviousSounding = true;
         continue;
@@ -115,6 +153,7 @@ export function buildPlan(
         text: note.lyric,
       };
     } else if (isSyllable(resolution)) {
+      onset = { ...resolution.onset };
       effective = {
         vowels: resolution.vowels,
         coda: resolution.coda,
@@ -123,11 +162,14 @@ export function buildPlan(
         kindOf: resolution.kindOf,
         moras: resolution.moras,
         nasalOnly: resolution.nasalOnly,
+        phonemes: resolution.phonemes,
         text: note.lyric,
       };
     }
 
     if (!effective) {
+      if (hasCurve && capabilities.pitchCurve)
+        addNoteWarning(note.id, pitchCurveInactiveWarning(note.id));
       skippedNoteIds.push(note.id);
       continue;
     }
@@ -139,7 +181,8 @@ export function buildPlan(
       phraseId < 0 || silentSincePreviousSounding || t0 - previousEndSeconds >= PHRASE_GAP_SECONDS;
     if (startsNewPhrase) phraseId += 1;
 
-    const event: SyllableEvent = {
+    const continuation = isContinuation(resolution);
+    const event: PlannedSyllableEvent = {
       kind: 'syl',
       t0,
       t1,
@@ -147,7 +190,7 @@ export function buildPlan(
       wordId: events.length,
       vowels: [...effective.vowels],
       // 延续音符不重新起辅音，只延续前一个元音；普通音节沿用解析结果。
-      onset: isContinuation(resolution) ? { type: 'none' } : { ...resolution.onset },
+      onset,
       coda: effective.coda,
       pitch: [note.midi - voice.register],
       amp: note.velocity,
@@ -162,19 +205,41 @@ export function buildPlan(
       ...(effective.nasalOnly !== undefined ? { nasalOnly: effective.nasalOnly } : {}),
     };
 
+    if (capabilities.phonemes && effective.phonemes && !continuation) {
+      event.phonemes = effective.phonemes;
+    }
+    if (capabilities.tie && continuation) {
+      event.tie = true;
+    }
+    if (capabilities.glide && note.glideIn !== undefined && note.glideIn > 0) {
+      if (events.length > 0) {
+        event.glide = note.glideIn;
+      } else {
+        addNoteWarning(note.id, glideNoPreviousWarning(note.id));
+      }
+    }
+    if (capabilities.pitchCurve && note.pitchCurve && note.pitchCurve.length > 0) {
+      event.pitchCurve = curveToPlan(note.pitchCurve, note.midi - voice.register);
+    }
+
     events.push(event);
     soundingNoteIds.push(note.id);
     // 延续音符不改变 previousResolution，这样连续多个延续仍继承最初的音节。
-    if (!isContinuation(resolution)) previousResolution = resolution;
+    if (!continuation) previousResolution = resolution;
     previousSoundingEndTick = note.start + note.length;
     previousEndSeconds = t1;
     silentSincePreviousSounding = false;
   }
 
-  selfCheck(events, endSeconds);
+  const baseBpm = project.tempoMap[0]?.bpm ?? 120;
+  const tempo =
+    capabilities.planVersion === 2 ? Math.min(30, Math.max(1, baseBpm / 60)) : undefined;
+
+  selfCheck(events, endSeconds, capabilities.planVersion, tempo);
 
   return {
-    version: 1,
+    version: capabilities.planVersion,
+    ...(tempo !== undefined ? { tempo } : {}),
     duration: endSeconds,
     text: project.notes.map((note) => note.lyric).join(' '),
     events,
@@ -186,18 +251,27 @@ export function buildPlan(
 }
 
 interface ResolutionForEvent {
-  vowels: SyllableEvent['vowels'];
+  vowels: PlannedSyllableEvent['vowels'];
   coda: 'n' | 'ng' | null;
   jitter: number;
   tone: number | null;
-  kindOf: SyllableEvent['kindOf'];
+  kindOf: PlannedSyllableEvent['kindOf'];
   moras?: number;
   nasalOnly?: boolean;
+  phonemes?: Phonemes;
   text: string;
 }
 
 /** Plan 自检：任何不满足都视为实现缺陷。 */
-function selfCheck(events: SyllableEvent[], duration: number): void {
+function selfCheck(
+  events: PlannedEvent[],
+  duration: number,
+  version: 1 | 2,
+  tempo: number | undefined,
+): void {
+  if (version === 2 && !(typeof tempo === 'number' && tempo > 0)) {
+    throw new PlanBuildError('Plan v2 缺少正数 tempo');
+  }
   let previousT1 = -Infinity;
   for (const event of events) {
     if (!Number.isFinite(event.t0) || !Number.isFinite(event.t1)) {
@@ -209,8 +283,22 @@ function selfCheck(events: SyllableEvent[], duration: number): void {
     if (event.t0 < previousT1) {
       throw new PlanBuildError('Plan 事件重叠：同一时间出现两个音节');
     }
-    if (event.pitch.length === 0 || !event.pitch.every(Number.isFinite)) {
-      throw new PlanBuildError('Plan 事件音高非法');
+    if (event.kind === 'syl') {
+      if (event.pitch.length === 0 || !event.pitch.every(Number.isFinite)) {
+        throw new PlanBuildError('Plan 事件音高非法');
+      }
+      if (event.pitchCurve) {
+        let previousProgress = -Infinity;
+        for (const [progress, semitones] of event.pitchCurve) {
+          if (progress < 0 || progress > 1 || progress <= previousProgress) {
+            throw new PlanBuildError('Plan 音高曲线 progress 非法');
+          }
+          if (!Number.isFinite(semitones)) {
+            throw new PlanBuildError('Plan 音高曲线半音非法');
+          }
+          previousProgress = progress;
+        }
+      }
     }
     previousT1 = event.t1;
   }

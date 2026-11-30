@@ -17,7 +17,7 @@ describe('工程校验', () => {
     expect(wrongFormat.ok).toBe(false);
     if (!wrongFormat.ok) expect(wrongFormat.errors.map((e) => e.code)).toContain('PROJECT_FORMAT');
 
-    const future = validateProject({ ...makeProject(), version: 2 });
+    const future = validateProject({ ...makeProject(), version: 3 });
     expect(future.ok).toBe(false);
     if (!future.ok) expect(future.errors[0]?.message).toContain('升级应用');
   });
@@ -151,5 +151,94 @@ describe('工程校验', () => {
       expect(result.warnings.map((w) => w.code)).toContain('PROJECT_TIMESTAMP');
       expect(result.project.createdAt).toBeUndefined();
     }
+  });
+
+  it('v1 缺 engine 迁移到 v2 + ext 并给 info 提示', () => {
+    const current = makeProject();
+    const settings = { ...current.settings } as Record<string, unknown>;
+    delete settings.engine;
+    const result = validateProject({ ...current, version: 1, settings });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.project.version).toBe(2);
+      expect(result.project.settings.engine).toBe('beepblips-ext');
+      expect(result.warnings.map((warning) => warning.code)).toContain('PROJECT_ENGINE_DEFAULTED');
+    }
+  });
+
+  it('v2 缺 engine 拒绝；非法 engine 拒绝', () => {
+    const current = makeProject();
+    const settings = { ...current.settings } as Record<string, unknown>;
+    delete settings.engine;
+    const missing = validateProject({ ...current, settings });
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) expect(missing.errors.map((error) => error.code)).toContain('PROJECT_ENGINE');
+
+    const unknown = validateProject({
+      ...current,
+      settings: { ...current.settings, engine: 'other' },
+    });
+    expect(unknown.ok).toBe(false);
+    if (!unknown.ok) expect(unknown.errors.map((error) => error.code)).toContain('PROJECT_ENGINE');
+  });
+
+  it('音高曲线：合法、补端点、非法值拒绝', () => {
+    const partial = validateProject(
+      makeProject({
+        notes: [
+          makeNote({
+            id: 'a',
+            pitchCurve: [
+              [0.25, 1],
+              [0.5, 2],
+            ],
+          }),
+        ],
+      }),
+    );
+    expect(partial.ok).toBe(true);
+    if (partial.ok) {
+      expect(partial.project.notes[0]?.pitchCurve).toEqual([
+        [0, 1],
+        [0.25, 1],
+        [0.5, 2],
+        [1, 2],
+      ]);
+    }
+
+    for (const curve of [
+      [[0, 0]],
+      [
+        [0, 0],
+        [0.5, 0],
+        [0.5, 1],
+        [1, 0],
+      ],
+      [
+        [0, 0],
+        [1.5, 0],
+      ],
+      [
+        [0, Number.NaN],
+        [1, 0],
+      ],
+    ]) {
+      const result = validateProject(
+        makeProject({ notes: [makeNote({ id: 'a', pitchCurve: curve as never })] }),
+      );
+      expect(result.ok).toBe(false);
+      if (!result.ok)
+        expect(result.errors.map((error) => error.code)).toContain('PROJECT_PITCH_CURVE');
+    }
+  });
+
+  it('滑入：0 被移除，越界拒绝', () => {
+    const zero = validateProject(makeProject({ notes: [makeNote({ id: 'a', glideIn: 0 })] }));
+    expect(zero.ok).toBe(true);
+    if (zero.ok) expect(zero.project.notes[0]?.glideIn).toBeUndefined();
+
+    const tooLong = validateProject(makeProject({ notes: [makeNote({ id: 'a', glideIn: 0.6 })] }));
+    expect(tooLong.ok).toBe(false);
+    if (!tooLong.ok) expect(tooLong.errors.map((error) => error.code)).toContain('PROJECT_GLIDE');
   });
 });

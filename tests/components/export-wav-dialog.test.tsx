@@ -72,7 +72,7 @@ describe('WAV 导出对话框', () => {
       missingVoice: 'friend-voice',
       warnings: [{ code: 'LYRIC_EMPTY', severity: 'warning', message: '歌词为空', noteId: 'a' }],
     });
-    expect(scope.getByText(/bibi 占位音色导出/)).toBeTruthy();
+    expect(scope.getByText(/reso 占位音色导出/)).toBeTruthy();
     expect(scope.getByText(/1 个问题音符/)).toBeTruthy();
   });
 

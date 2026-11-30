@@ -45,6 +45,39 @@ describe('警告派生', () => {
     expect(warnings.map((warning) => warning.code)).toContain('LYRIC_CONTINUATION_ORPHAN');
   });
 
+  it('classic 引擎下曲线/滑入可见警告，ext 下不警告', () => {
+    const notes = [
+      makeNote({
+        id: 'a',
+        pitchCurve: [
+          [0, 0],
+          [1, 0],
+        ],
+        glideIn: 0.06,
+      }),
+    ];
+    const classic = deriveWarnings({
+      project: makeProject({ notes, engine: 'beepblips' }),
+    });
+    const classicCodes = classic.map((warning) => warning.code);
+    expect(classicCodes).toContain('ENGINE_PITCH_CURVE_UNSUPPORTED');
+    expect(classicCodes).toContain('ENGINE_GLIDE_UNSUPPORTED');
+
+    const ext = deriveWarnings({ project: makeProject({ notes }) });
+    const extCodes = ext.map((warning) => warning.code);
+    expect(extCodes).not.toContain('ENGINE_PITCH_CURVE_UNSUPPORTED');
+    expect(extCodes).not.toContain('ENGINE_GLIDE_UNSUPPORTED');
+  });
+
+  it('ext 下首个发声音符的滑入给出 info 警告', () => {
+    const warnings = deriveWarnings({
+      project: makeProject({ notes: [makeNote({ id: 'a', glideIn: 0.06 })] }),
+    });
+    const warning = warnings.find((entry) => entry.code === 'GLIDE_NO_PREVIOUS');
+    expect(warning?.severity).toBe('info');
+    expect(warning?.noteId).toBe('a');
+  });
+
   it('去重与稳定顺序', () => {
     const input: AppWarning[] = [
       { code: 'B_CODE', severity: 'info', message: 'b' },

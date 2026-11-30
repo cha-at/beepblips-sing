@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import type { EngineId } from '../../engine/types';
 import {
   importUstBytes,
   UstFileTooLargeError,
@@ -17,6 +18,8 @@ export interface UstImportDialogProps {
   fileName: string;
   bytes: Uint8Array;
   voicebank: string;
+  /** 目标合成引擎；从当前工程继承。 */
+  engine?: EngineId;
   onCancel: () => void;
   onConfirm: (result: ImportUstResult) => void;
   /** 只读模式：直接展示已有结果（最近一次导入报告），不重新解析。 */
@@ -43,6 +46,7 @@ export function UstImportDialog({
   fileName,
   bytes,
   voicebank,
+  engine,
   onCancel,
   onConfirm,
   readonlyResult,
@@ -58,6 +62,7 @@ export function UstImportDialog({
         fileName,
         encoding,
         lyricLanguage,
+        ...(engine ? { engine } : {}),
       });
       return { ok: true, result };
     } catch (error) {
@@ -76,7 +81,7 @@ export function UstImportDialog({
         encodingProblem: false,
       };
     }
-  }, [bytes, fileName, voicebank, encoding, lyricLanguage, readonlyResult]);
+  }, [bytes, fileName, voicebank, engine, encoding, lyricLanguage, readonlyResult]);
 
   const report = outcome.ok ? outcome.result.report : outcome.report;
 

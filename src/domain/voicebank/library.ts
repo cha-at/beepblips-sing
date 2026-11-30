@@ -52,7 +52,6 @@ export class VoicebankLibrary {
     const entry = this.get(barcode);
     return entry ? { entry, missing: null } : { entry: null, missing: barcode };
   }
-
   async loadCustoms(): Promise<void> {
     if (!this.options.store) {
       this.loaded = true;

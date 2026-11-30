@@ -1,4 +1,4 @@
-import type { Voice } from '@monoiar/beepblips';
+import type { Voice } from '../engine/types';
 import type { Project } from '../domain/project/types';
 import { tickAtSeconds } from '../domain/time/tempoMap';
 import { buildNotePreviewProject, buildVoicePreviewProject } from '../domain/plan/previewProject';
@@ -42,6 +42,7 @@ export function audioSignature(project: Project, settings: AudioSessionSettings)
   const payload = JSON.stringify({
     title: project.title,
     voicebank: project.voicebank,
+    engine: project.settings.engine,
     ppq: project.ppq,
     tempoMap: project.tempoMap,
     endTick: project.endTick,

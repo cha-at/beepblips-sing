@@ -1,4 +1,4 @@
-import type { Onset, SyllableKind, VowelName } from '@monoiar/beepblips';
+import type { AppOnset, Phonemes, SyllableKind, VowelName } from '../../engine/types';
 import type { AppWarning } from '../warnings';
 
 /** 歌词解析来源。 */
@@ -7,7 +7,9 @@ export type LyricSource = 'kana' | 'pinyin' | 'romaji' | 'fallback' | 'placehold
 /** 引擎 Plan 事件需要的音节字段，全部来自公开 `analyze()` 输出。 */
 export interface SyllableFields {
   vowels: VowelName[];
-  onset: Onset;
+  onset: AppOnset;
+  /** ext 引擎的音素细节；classic 没有。 */
+  phonemes?: Phonemes;
   coda: 'n' | 'ng' | null;
   jitter: number;
   tone: number | null;

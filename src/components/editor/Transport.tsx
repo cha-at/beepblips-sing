@@ -25,6 +25,12 @@ export interface TransportProps {
   onZoomOut?: () => void;
   onZoomIn?: () => void;
   onZoomFit?: () => void;
+  /** 音高曲线编辑模式；同时提供 onToggleCurveMode 时渲染按钮。 */
+  curveMode?: boolean;
+  curveAvailable?: boolean;
+  /** 不可用原因（用于 title/aria）。 */
+  curveDisabledReason?: string;
+  onToggleCurveMode?: () => void;
 }
 
 /**
@@ -51,6 +57,10 @@ export function Transport({
   onZoomOut,
   onZoomIn,
   onZoomFit,
+  curveMode = false,
+  curveAvailable = false,
+  curveDisabledReason,
+  onToggleCurveMode,
 }: TransportProps) {
   const snapId = useId();
   const showView = snap !== undefined && onSnapChange !== undefined && onZoomIn !== undefined;
@@ -111,6 +121,26 @@ export function Transport({
           <Icon name="follow" />
         </button>
       </div>
+
+      {onToggleCurveMode ? (
+        <div className="transport__group" role="group" aria-label={strings.transport.curveMode}>
+          <button
+            type="button"
+            className="btn btn--icon btn--ghost"
+            aria-pressed={curveMode}
+            disabled={!curveAvailable}
+            onClick={onToggleCurveMode}
+            aria-label={strings.transport.curveMode}
+            title={
+              curveAvailable
+                ? strings.transport.curveHint
+                : (curveDisabledReason ?? strings.transport.curveUnavailableSelection)
+            }
+          >
+            <Icon name="curve" />
+          </button>
+        </div>
+      ) : null}
 
       {showView ? (
         <>

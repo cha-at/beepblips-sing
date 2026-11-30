@@ -82,7 +82,7 @@ describe('音色草稿与校验', () => {
 
   it('barcode/name 通过整体校验（保留名/非法名报错）', () => {
     const reserved = draft();
-    reserved.barcode = 'bibi';
+    reserved.barcode = 'reso';
     expect(validateDraft(reserved).ok).toBe(false);
 
     const noName = draft();
@@ -103,7 +103,7 @@ describe('音色草稿与校验', () => {
     expect(record.author).toBe('me');
     expect(record.license).toBeUndefined();
     expect(record.createdAt).toBeTruthy();
-    expect(record.engine).toEqual({ name: 'beepblips', version: '1.0.0' });
+    expect(record.engine).toEqual({ name: 'beepblips-ext', version: '0.1.0' });
   });
 
   it('标注不生效字段', () => {

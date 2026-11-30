@@ -32,7 +32,7 @@ function setup(
   render(
     <VoicebankLibraryDialog
       entries={options.entries ?? [...BUILTIN_ENTRIES, customEntry]}
-      currentBarcode={options.current ?? 'bibi'}
+      currentBarcode={options.current ?? 'reso'}
       missingBarcode={options.missing ?? null}
       {...handlers}
     />,
@@ -73,7 +73,7 @@ describe('音色库对话框', () => {
   });
 
   it('当前音色的“使用”按钮禁用', () => {
-    const { scope } = setup({ current: 'bibi' });
+    const { scope } = setup({ current: 'reso' });
     const currentButtons = scope.getAllByRole('button', { name: '当前' });
     expect(currentButtons).toHaveLength(1);
     expect(currentButtons[0]).toBeDisabled();

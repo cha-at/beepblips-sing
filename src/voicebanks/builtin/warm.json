@@ -6,8 +6,8 @@
   "author": "beepblips",
   "license": "MIT",
   "engine": {
-    "name": "beepblips",
-    "version": "1.0.0"
+    "name": "beepblips-ext",
+    "version": "0.1.0"
   },
   "voice": {
     "register": 57,

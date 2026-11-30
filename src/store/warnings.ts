@@ -1,5 +1,11 @@
+import { getEngine } from '../engine';
 import { LyricCache } from '../domain/lyrics/cache';
 import { isContinuation, isSilent, isSyllable } from '../domain/lyrics/types';
+import {
+  engineCapabilityWarnings,
+  glideNoPreviousWarning,
+  pitchCurveInactiveWarning,
+} from '../domain/plan/engineWarnings';
 import type { Project } from '../domain/project/types';
 import { SOFT_DURATION_SECONDS } from '../domain/project/validate';
 import { secondsAtTick } from '../domain/time/tempoMap';
@@ -24,12 +30,15 @@ const SUGGESTED_MIDI_MAX = 120;
 export function deriveWarnings(source: WarningSource): AppWarning[] {
   const { project, missingVoice = null, cache = new LyricCache() } = source;
   const language = project.settings.lyricLanguage;
-  const warnings: AppWarning[] = [];
+  const engineId = project.settings.engine;
+  const engine = getEngine(engineId);
+  const warnings: AppWarning[] = [...engineCapabilityWarnings(project)];
 
   let previousSoundingEnd: number | null = null;
+  let hasPreviousSounding = false;
 
   for (const note of project.notes) {
-    const resolution = cache.resolve(note.lyric, { language });
+    const resolution = cache.resolve(note.lyric, { language, engine: engineId });
     for (const warning of resolution.warnings) {
       warnings.push({ ...warning, noteId: note.id });
     }
@@ -52,7 +61,12 @@ export function deriveWarnings(source: WarningSource): AppWarning[] {
       });
     }
 
+    const hasCurve = note.pitchCurve !== undefined && note.pitchCurve.length > 0;
+
     if (isSilent(resolution) || note.velocity === 0) {
+      if (hasCurve && engine.capabilities.pitchCurve) {
+        warnings.push(pitchCurveInactiveWarning(note.id));
+      }
       previousSoundingEnd = null;
       continue;
     }
@@ -66,13 +80,21 @@ export function deriveWarnings(source: WarningSource): AppWarning[] {
           message: '延续音符没有与之相邻的前一个发声音符，播放时静音',
           noteId: note.id,
         });
+        if (hasCurve && engine.capabilities.pitchCurve) {
+          warnings.push(pitchCurveInactiveWarning(note.id));
+        }
         previousSoundingEnd = null;
         continue;
       }
     }
 
+    if (engine.capabilities.glide && note.glideIn !== undefined && note.glideIn > 0) {
+      if (!hasPreviousSounding) warnings.push(glideNoPreviousWarning(note.id));
+    }
+
     if (isSyllable(resolution) || isContinuation(resolution)) {
       previousSoundingEnd = note.start + note.length;
+      hasPreviousSounding = true;
     }
   }
 
@@ -80,7 +102,7 @@ export function deriveWarnings(source: WarningSource): AppWarning[] {
     warnings.push({
       code: 'VOICE_MISSING',
       severity: 'warning',
-      message: `工程音色 ${missingVoice} 不在本机；导入对应的 .bbvb，或以 bibi 占位试听`,
+      message: `工程音色 ${missingVoice} 不在本机；导入对应的 .bbvb，或以 reso 占位试听`,
       field: 'voicebank',
     });
   }

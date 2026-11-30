@@ -23,10 +23,12 @@ import { ExportWavDialog, type ExportOptions } from '../dialogs/ExportWavDialog'
 import { RenderClient } from '../../audio/renderClient';
 import { AudioEngine } from '../../audio/audioEngine';
 import { AudioSession } from '../../audio/audioSession';
-import { VOICES } from '@monoiar/beepblips';
+import { formatAudioError } from '../../audio/engineErrors';
+import { getEngine } from '../../engine';
 import { wavFileName } from '../../domain/project/projectFile';
 import { VoicebankLibraryDialog } from '../dialogs/VoicebankLibraryDialog';
 import { VoicebankLibrary } from '../../domain/voicebank/library';
+import { resolveVoice } from '../../domain/voicebank/resolveVoice';
 import { VoicebankStore } from '../../persistence/voicebanks';
 import { serializeVoicebank, voicebankFileName } from '../../domain/voicebank/file';
 import { parseVoicebankBytes } from '../../domain/voicebank/validate';
@@ -120,10 +122,7 @@ export function EditorShell({ session: injected, autoRestore = true }: EditorShe
         renderer: client,
         player: engine,
         getProject: () => editorStore.getState().project,
-        getVoice: () => {
-          const barcode = editorStore.getState().project.voicebank;
-          return VOICES[barcode] ?? VOICES.bibi!;
-        },
+        getVoice: () => resolveVoice(library, editorStore.getState().project.voicebank).voice,
         getSettings: () => {
           const state = editorStore.getState();
           return {
@@ -171,7 +170,19 @@ export function EditorShell({ session: injected, autoRestore = true }: EditorShe
       await audio.session.previewVoice(entry?.record.voice);
       setPlaying(true);
     } catch (error) {
-      setAudioError(error instanceof Error ? error.message : String(error));
+      setAudioError(formatAudioError(error));
+    }
+  };
+
+  const handlePreviewNote = async (noteId: string) => {
+    setAudioError(null);
+    try {
+      const audio = getAudio();
+      audio.session.applyMasterGain(project.settings.masterGain);
+      const played = await audio.session.previewNote(noteId);
+      if (played) setPlaying(true);
+    } catch (error) {
+      setAudioError(formatAudioError(error));
     }
   };
 
@@ -232,6 +243,20 @@ export function EditorShell({ session: injected, autoRestore = true }: EditorShe
     setLibraryVersion((version) => version + 1);
   };
   const project = state.project;
+  const engine = getEngine(project.settings.engine);
+  const curveAvailable = engine.capabilities.pitchCurve && state.selection.length === 1;
+  const curveDisabledReason = !engine.capabilities.pitchCurve
+    ? strings.transport.curveUnavailableClassic
+    : state.selection.length !== 1
+      ? strings.transport.curveUnavailableSelection
+      : undefined;
+
+  useEffect(() => {
+    if (state.curveMode && !curveAvailable) {
+      editorStore.dispatch({ type: 'setCurveMode', enabled: false });
+    }
+  }, [state.curveMode, curveAvailable, editorStore]);
+
   const hasContent = project.notes.length > 0 || project.title !== '未命名工程';
 
   const downloadText = (text: string, fileName: string, type: string) => {
@@ -355,7 +380,11 @@ export function EditorShell({ session: injected, autoRestore = true }: EditorShe
       label: '打开工程',
     });
     editorStore.dispatch({ type: 'setSelection', ids: [] });
-    setNoticeState(null);
+    if (parsed.warnings.some((warning) => warning.code === 'PROJECT_ENGINE_DEFAULTED')) {
+      showNotice(strings.lifecycle.engineDefaulted, 'info');
+    } else {
+      setNoticeState(null);
+    }
   };
 
   const resolvedVoice = library.resolve(project.voicebank);
@@ -382,7 +411,7 @@ export function EditorShell({ session: injected, autoRestore = true }: EditorShe
       setPlaying(true);
       setAudioStale(false);
     } catch (error) {
-      setAudioError(error instanceof Error ? error.message : String(error));
+      setAudioError(formatAudioError(error));
     } finally {
       setAudioBusy(false);
     }
@@ -615,6 +644,12 @@ export function EditorShell({ session: injected, autoRestore = true }: EditorShe
             editorStore.dispatch({ type: 'setFollowPlayhead', enabled: !state.followPlayhead })
           }
           onHome={() => editorStore.dispatch({ type: 'setPlayhead', tick: 0 })}
+          curveMode={state.curveMode}
+          curveAvailable={curveAvailable}
+          curveDisabledReason={curveDisabledReason}
+          onToggleCurveMode={() =>
+            editorStore.dispatch({ type: 'setCurveMode', enabled: !state.curveMode })
+          }
           snap={state.snap}
           onSnapChange={(snap) => editorStore.dispatch({ type: 'setSnap', snap })}
           zoomPercent={zoomPercent(state.viewport.pxPerBeat)}
@@ -759,6 +794,7 @@ export function EditorShell({ session: injected, autoRestore = true }: EditorShe
               loop={state.loop}
               loopEnabled={state.loopEnabled}
               fitRequest={fitRequest}
+              curveMode={state.curveMode}
               warningNoteIds={state.warnings
                 .filter((warning) => warning.severity !== 'info' && warning.noteId)
                 .map((warning) => warning.noteId as string)}
@@ -789,6 +825,7 @@ export function EditorShell({ session: injected, autoRestore = true }: EditorShe
         selection={state.selection}
         warnings={state.warnings}
         onBatchLyrics={() => setBatchOpen(true)}
+        onPreviewNote={(noteId) => void handlePreviewNote(noteId)}
         onChangeNote={(change) =>
           session.store.dispatch({
             type: 'updateProject',
@@ -803,6 +840,7 @@ export function EditorShell({ session: injected, autoRestore = true }: EditorShe
         durationLabel={formatDuration(durationSeconds)}
         problemCount={counts.problems}
         voicebank={project.voicebank}
+        engine={project.settings.engine}
         saveState={state.saveState}
       />
 
@@ -977,6 +1015,7 @@ export function EditorShell({ session: injected, autoRestore = true }: EditorShe
           fileName={readonlyReport.report.fileName}
           bytes={new Uint8Array()}
           voicebank={readonlyReport.report.voicebank}
+          engine={project.settings.engine}
           readonlyResult={readonlyReport}
           onCancel={() => setReadonlyReport(null)}
           onConfirm={() => setReadonlyReport(null)}
@@ -988,6 +1027,7 @@ export function EditorShell({ session: injected, autoRestore = true }: EditorShe
           fileName={pendingImport.fileName}
           bytes={pendingImport.bytes}
           voicebank={project.voicebank}
+          engine={project.settings.engine}
           onCancel={() => setPendingImport(null)}
           onConfirm={(result) => {
             void handleConfirmImport(result);

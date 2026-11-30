@@ -1,4 +1,10 @@
-import { analyze, type Plan, type SyllableEvent, type VowelName } from '@monoiar/beepblips';
+import {
+  getEngine,
+  type AnalyzedSyllable,
+  type EngineAnalyzedPlan,
+  type EngineId,
+  type VowelName,
+} from '../../engine';
 import type { LyricLanguage } from '../project/types';
 import type { AppWarning } from '../warnings';
 import { normalizeLyric } from './normalize';
@@ -16,6 +22,8 @@ const KANA_PATTERN = /[\u3040-\u30ff\uff66-\uff9f]/;
 export interface ResolveLyricOptions {
   /** 工程级歌词语言；决定 ASCII 走罗马音还是拼音。 */
   language: LyricLanguage;
+  /** 工程级合成引擎；决定用哪套解析器（音素/onset 类型不同）。 */
+  engine: EngineId;
 }
 
 /** 判断文本是否包含假名（平假名/片假名/半角片假名）。 */
@@ -23,14 +31,14 @@ export function containsKana(text: string): boolean {
   return KANA_PATTERN.test(text);
 }
 
-function firstSyllable(plan: Plan): SyllableEvent | null {
+function firstSyllable(plan: EngineAnalyzedPlan): AnalyzedSyllable | null {
   for (const event of plan.events) {
     if (event.kind === 'syl') return event;
   }
   return null;
 }
 
-function countSyllables(plan: Plan): number {
+function countSyllables(plan: EngineAnalyzedPlan): number {
   let count = 0;
   for (const event of plan.events) {
     if (event.kind === 'syl') count += 1;
@@ -38,7 +46,7 @@ function countSyllables(plan: Plan): number {
   return count;
 }
 
-function fieldsOf(event: SyllableEvent): SyllableFields {
+function fieldsOf(event: AnalyzedSyllable): SyllableFields {
   const fields: SyllableFields = {
     vowels: [...event.vowels] as VowelName[],
     onset: { ...event.onset },
@@ -47,18 +55,20 @@ function fieldsOf(event: SyllableEvent): SyllableFields {
     tone: event.tone,
     kindOf: event.kindOf,
   };
+  if (event.phonemes) fields.phonemes = event.phonemes;
   if (event.moras !== undefined) fields.moras = event.moras;
   if (event.nasalOnly !== undefined) fields.nasalOnly = event.nasalOnly;
   return fields;
 }
 
 /** 引擎 `a` 的中性字段，用于空歌词与无可发声音节的兜底。 */
-let neutralFields: SyllableFields | null = null;
+const neutralFields = new Map<EngineId, SyllableFields>();
 
-function getNeutralFields(): SyllableFields {
-  if (neutralFields) return neutralFields;
-  const syl = firstSyllable(analyze('a', { mode: 'text' }));
-  neutralFields = syl
+function getNeutralFields(engine: EngineId): SyllableFields {
+  const cached = neutralFields.get(engine);
+  if (cached) return cached;
+  const syl = firstSyllable(getEngine(engine).analyze('a', { mode: 'text' }));
+  const fields: SyllableFields = syl
     ? fieldsOf(syl)
     : {
         vowels: ['a'],
@@ -68,7 +78,8 @@ function getNeutralFields(): SyllableFields {
         tone: null,
         kindOf: 'latin',
       };
-  return neutralFields;
+  neutralFields.set(engine, fields);
+  return fields;
 }
 
 const WARNING_UNSUPPORTED: AppWarning = {
@@ -90,9 +101,9 @@ const WARNING_EMPTY: AppWarning = {
 };
 
 /** 拼音 token 是否有效：引擎必须给出 pinyin 音节且无警告。 */
-export function isPinyinToken(token: string): boolean {
+export function isPinyinToken(token: string, engine: EngineId): boolean {
   if (token.length === 0) return false;
-  const plan = analyze(token, { mode: 'pinyin' });
+  const plan = getEngine(engine).analyze(token, { mode: 'pinyin' });
   if (plan.warnings.length > 0) return false;
   return plan.events.some((event) => event.kind === 'syl' && event.kindOf === 'pinyin');
 }
@@ -100,9 +111,10 @@ export function isPinyinToken(token: string): boolean {
 function syllableResolution(
   token: string,
   source: SyllableResolution['source'],
-  syl: SyllableEvent | null,
+  syl: AnalyzedSyllable | null,
   extraWarnings: AppWarning[],
   fallbackWarning: AppWarning | null,
+  engine: EngineId,
 ): SyllableResolution {
   const warnings = [...extraWarnings];
   if (!syl) {
@@ -111,7 +123,7 @@ function syllableResolution(
       kind: 'syllable',
       source,
       text: token,
-      ...getNeutralFields(),
+      ...getNeutralFields(engine),
       warnings,
     };
   }
@@ -123,27 +135,36 @@ function kanaResolution(
   token: string,
   source: 'kana' | 'romaji',
   extraWarnings: AppWarning[],
+  engine: EngineId,
 ): SyllableResolution {
-  const plan = analyze(token, { mode: 'text' });
+  const plan = getEngine(engine).analyze(token, { mode: 'text' });
   const syl = firstSyllable(plan);
   const warnings = [...extraWarnings];
   if (countSyllables(plan) > 1) warnings.push(WARNING_AMBIGUOUS);
-  return syllableResolution(token, source, syl, warnings, syl ? null : WARNING_UNSUPPORTED);
+  return syllableResolution(token, source, syl, warnings, syl ? null : WARNING_UNSUPPORTED, engine);
 }
 
-function pinyinResolution(token: string, extraWarnings: AppWarning[]): SyllableResolution | null {
-  const plan = analyze(token, { mode: 'pinyin' });
+function pinyinResolution(
+  token: string,
+  extraWarnings: AppWarning[],
+  engine: EngineId,
+): SyllableResolution | null {
+  const plan = getEngine(engine).analyze(token, { mode: 'pinyin' });
   if (plan.warnings.length > 0) return null;
   const syl = firstSyllable(plan);
   if (!syl || syl.kindOf !== 'pinyin') return null;
   const warnings = [...extraWarnings];
   if (countSyllables(plan) > 1) warnings.push(WARNING_AMBIGUOUS);
-  return syllableResolution(token, 'pinyin', syl, warnings, null);
+  return syllableResolution(token, 'pinyin', syl, warnings, null, engine);
 }
 
-function fallbackResolution(token: string, extraWarnings: AppWarning[]): SyllableResolution {
-  const syl = firstSyllable(analyze(token, { mode: 'auto' }));
-  return syllableResolution(token, 'fallback', syl, extraWarnings, WARNING_UNSUPPORTED);
+function fallbackResolution(
+  token: string,
+  extraWarnings: AppWarning[],
+  engine: EngineId,
+): SyllableResolution {
+  const syl = firstSyllable(getEngine(engine).analyze(token, { mode: 'auto' }));
+  return syllableResolution(token, 'fallback', syl, extraWarnings, WARNING_UNSUPPORTED, engine);
 }
 
 /**
@@ -153,14 +174,14 @@ function fallbackResolution(token: string, extraWarnings: AppWarning[]): Syllabl
 export function resolveLyric(raw: string, options: ResolveLyricOptions): LyricResolution {
   const normalized = normalizeLyric(raw);
   const { token, vcvPrefixes } = normalized;
-  const language = options.language;
+  const { language, engine } = options;
 
   if (token.length === 0) {
     return {
       kind: 'syllable',
       source: 'placeholder',
       text: '',
-      ...getNeutralFields(),
+      ...getNeutralFields(engine),
       warnings: [...normalized.warnings, WARNING_EMPTY],
     };
   }
@@ -231,35 +252,35 @@ export function resolveLyric(raw: string, options: ResolveLyricOptions): LyricRe
   }
 
   if (containsKana(token)) {
-    return kanaResolution(token, 'kana', normalized.warnings);
+    return kanaResolution(token, 'kana', normalized.warnings, engine);
   }
 
   if (language === 'ja') {
     const kana = romajiToKana(token);
-    if (kana) return kanaResolution(kana, 'romaji', normalized.warnings);
-    return fallbackResolution(token, normalized.warnings);
+    if (kana) return kanaResolution(kana, 'romaji', normalized.warnings, engine);
+    return fallbackResolution(token, normalized.warnings, engine);
   }
 
   if (language === 'zh') {
-    const pinyin = pinyinResolution(token, normalized.warnings);
+    const pinyin = pinyinResolution(token, normalized.warnings, engine);
     if (pinyin) return pinyin;
-    return fallbackResolution(token, normalized.warnings);
+    return fallbackResolution(token, normalized.warnings, engine);
   }
 
   // auto：先看“有效罗马音但非有效拼音”，否则拼音，再罗马音，最后未支持。
   const validRomaji = isRomajiToken(token);
-  const validPinyin = isPinyinToken(token);
+  const validPinyin = isPinyinToken(token, engine);
   if (validRomaji && !validPinyin) {
     const kana = romajiToKana(token);
-    if (kana) return kanaResolution(kana, 'romaji', normalized.warnings);
+    if (kana) return kanaResolution(kana, 'romaji', normalized.warnings, engine);
   }
   if (validPinyin) {
-    const pinyin = pinyinResolution(token, normalized.warnings);
+    const pinyin = pinyinResolution(token, normalized.warnings, engine);
     if (pinyin) return pinyin;
   }
   if (validRomaji) {
     const kana = romajiToKana(token);
-    if (kana) return kanaResolution(kana, 'romaji', normalized.warnings);
+    if (kana) return kanaResolution(kana, 'romaji', normalized.warnings, engine);
   }
-  return fallbackResolution(token, normalized.warnings);
+  return fallbackResolution(token, normalized.warnings, engine);
 }

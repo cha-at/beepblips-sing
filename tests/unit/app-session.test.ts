@@ -15,7 +15,7 @@ function makeSession() {
   return { session, persistence };
 }
 
-function importResult(voicebank = 'bibi') {
+function importResult(voicebank = 'reso') {
   return importUstBytes(fixtureF1(), { voicebank, fileName: 'demo.ust' });
 }
 

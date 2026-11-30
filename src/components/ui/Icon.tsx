@@ -11,7 +11,8 @@ export type IconName =
   | 'zoom-in'
   | 'zoom-out'
   | 'fit'
-  | 'copy';
+  | 'copy'
+  | 'curve';
 
 const STROKE = {
   fill: 'none',
@@ -69,6 +70,14 @@ const PATHS: Record<IconName, ReactNode> = {
     <g {...STROKE}>
       <rect x="5.6" y="5.6" width="6.8" height="6.8" rx="1.2" />
       <path d="M10.4 5.6V4.4c0-.7-.5-1.2-1.2-1.2H4.4c-.7 0-1.2.5-1.2 1.2v4.8c0 .7.5 1.2 1.2 1.2h1.2" />
+    </g>
+  ),
+  curve: (
+    <g>
+      <path d="M2.2 11.6c2.3 0 2.2-5 4.6-5s2.1 3.2 3.8 3.2 2.3-2.2 3.2-3.2" {...STROKE} />
+      <circle cx="2.2" cy="11.6" r="1.1" fill="currentColor" />
+      <circle cx="6.8" cy="6.6" r="1.1" fill="currentColor" />
+      <circle cx="13.8" cy="6.6" r="1.1" fill="currentColor" />
     </g>
   ),
 };

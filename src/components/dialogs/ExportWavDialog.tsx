@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Project } from '../../domain/project/types';
 import type { AppWarning } from '../../domain/warnings';
 import type { SampleRate } from '../../audio/protocol';
+import { formatAudioError } from '../../audio/engineErrors';
 import { strings } from '../../ui/strings';
 import { Modal } from './Modal';
 
@@ -38,7 +39,13 @@ export function ExportWavDialog({
   const sounding = warnings.filter(
     (warning) =>
       warning.noteId &&
-      ['LYRIC_EMPTY', 'LYRIC_UNSUPPORTED', 'LYRIC_AMBIGUOUS'].includes(warning.code),
+      [
+        'LYRIC_EMPTY',
+        'LYRIC_UNSUPPORTED',
+        'LYRIC_AMBIGUOUS',
+        'ENGINE_PITCH_CURVE_UNSUPPORTED',
+        'ENGINE_GLIDE_UNSUPPORTED',
+      ].includes(warning.code),
   );
   const hasNotes = project.notes.length > 0;
 
@@ -48,7 +55,7 @@ export function ExportWavDialog({
     try {
       await onExport({ range, sampleRate, normalize });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(formatAudioError(cause));
       setBusy(false);
     }
   };

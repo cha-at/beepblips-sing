@@ -1,16 +1,18 @@
 # beepblips-sing
 
-beepblips-sing 是一个纯前端的单声部歌声合成工作台。在钢琴卷帘上为每个音符写好音高、时值与歌词，挑一个 `.bbvb` 音色，交给 [beepblips](https://monoiar.github.io/beepblips/) 引擎在 Web Worker 里渲染，导出 WAV；已有的 UTAU 工程（`.ust`）也可以导入后继续编辑。
+beepblips-sing 是一个纯前端的单声部歌声合成工作台。在钢琴卷帘上为每个音符写好音高、时值与歌词，挑一个 `.bbvb` 音色，交给 [beepblips-ext](https://monoiar.github.io/beepblips/) 引擎（默认；可逐工程切回 classic `beepblips`）在 Web Worker 里渲染，导出 WAV；已有的 UTAU 工程（`.ust`）也可以导入后继续编辑。
 
 ![beepblips-sing 界面：示例工程的钢琴卷帘、音符检查器与状态栏](docs/screenshot.png)
 
 ## 特性
 
 - **钢琴卷帘**：480 PPQ 时间轴；双击添加、拖动移动、拖边缘改时值；支持框选、多选、吸附、循环区间与跟随播放头；力度条与检查器同步编辑。
-- **逐音符歌词**：双击音符或按 Enter 内联编辑，支持中文/日文 IME；批量填词按空格或换行依次分配。官方支持假名（含拗音、促音、ー、ん、VCV 前缀）、中文拼音与日文罗马音。
-- **音色**：内置 10 个只读音色（`bibi`、`warm`、`robot`、`squeak`、`ghost`、`giant`、`radio`、`8bit`、`cat`、`villain`）；可从任意音色复制并编辑全部 `Voice` 参数，导入/导出 `.bbvb`。
+- **双引擎**：逐工程在 `beepblips-ext`（默认，日语 25 辅音音素 + 可唱音高）与 `beepblips`（原版引擎）之间切换；切换不删除任何数据，旧 `.bbsong` v1 自动升级。
+- **音高曲线**：每个音符支持多点音高曲线（拖动/双击增删、检查器表格、滑入、试听）；一次拖动一步撤销；classic 下保留但只读并提示。
+- **逐音符歌词**：双击音符或按 Enter 内联编辑，支持中文/日文 IME；批量填词按空格或换行依次分配。官方支持假名（含拗音、促音、ー、ん、VCV 前缀）、中文拼音与日文罗马音。检查器显示 ext 的音素符号、部位、方式、清浊、腭化、促音、拨音同化与元音清化。
+- **音色**：内置 10 个只读音色（`reso`、`warm`、`robot`、`squeak`、`ghost`、`giant`、`radio`、`8bit`、`cat`、`villain`）；可从任意音色复制并编辑全部 `Voice` 参数，导入/导出 `.bbvb`。
 - **UST 导入**：自动探测 Shift-JIS / UTF-8（含 BOM）/ UTF-16，保留 tempo map、休止与 `+` 延续音；导入前显示完整报告，表情字段明确列为“未导入”。
-- **播放与导出**：Plan 构建与 `render()` 在 Web Worker 中执行；Web Audio 播放、循环、试听；WAV 为单声道 16-bit PCM，固定 seed 下相同输入输出一致。
+- **播放与导出**：Plan 构建与 `render()` 在 Web Worker 中执行（ext 为 Plan v2，classic 为 v1）；Web Audio 播放、循环、试听；WAV 为单声道 16-bit PCM，固定 seed 下相同输入输出一致。
 - **本地优先**：无后端、无账号、无遥测。工程与自定义音色存放在 IndexedDB，编辑后自动保存并保留一个“上一工程”备份槽；应用加载完成后不发起运行时网络请求。
 - **键盘与无障碍**：核心编辑流程可只用键盘完成，提供音符列表作为 Canvas 的等价入口，模态框有焦点管理，并通过 axe 无障碍扫描。
 
@@ -47,9 +49,10 @@ pnpm preview    # http://localhost:4173
 
 1. 双击卷帘空白处添加音符（默认 480 ticks、力度 1、歌词 `a`），拖动调整位置与音高。
 2. 双击音符或按 Enter 填歌词；多选后可用“批量填词”一次分配。
-3. 在左栏选音色，或打开音色库复制、编辑、导入 `.bbvb`。
-4. 按空格播放，`L` 开关循环；需要留档时“保存”导出 `.bbsong`。
-5. 满意后“导出 WAV”；存在缺失音色或问题音符时会先汇总确认。
+3. 在左栏选音色，或打开音色库复制、编辑、导入 `.bbvb`。需要更“哔哔化”的听感时在工程设置把“合成引擎”切到 `beepblips`。
+4. 选中一个音符，点运输条的“音高曲线”开关，在卷帘里拖动控制点、双击参考带加点；也可在检查器表格里精确编辑、设置滑入或试听此音符。
+5. 按空格播放，`L` 开关循环；需要留档时“保存”导出 `.bbsong`。
+6. 满意后“导出 WAV”；存在缺失音色或问题音符时会先汇总确认。
 
 ### 快捷键
 
@@ -100,25 +103,41 @@ JSON，2 空格缩进；上限 10 MiB、10,000 个音符、15 分钟（超过 10
 ```json
 {
   "format": "bbsong",
-  "version": 1,
+  "version": 2,
   "title": "示例：きらきら",
-  "voicebank": "bibi",
+  "voicebank": "reso",
   "ppq": 480,
   "timeSignature": { "numerator": 4, "denominator": 4 },
   "tempoMap": [{ "tick": 0, "bpm": 120 }],
   "endTick": 7680,
-  "notes": [{ "id": "n-0", "start": 0, "length": 480, "midi": 60, "lyric": "き", "velocity": 1 }],
+  "notes": [
+    {
+      "id": "n-0",
+      "start": 0,
+      "length": 480,
+      "midi": 60,
+      "lyric": "き",
+      "velocity": 1,
+      "pitchCurve": [
+        [0, 0],
+        [0.5, 1],
+        [1, 0]
+      ],
+      "glideIn": 0.06
+    }
+  ],
   "settings": {
+    "engine": "beepblips-ext",
     "sampleRate": 44100,
     "normalize": true,
     "masterGain": 1,
     "lyricLanguage": "auto"
   },
-  "app": { "name": "beepblips-sing", "version": "1.0.0" }
+  "app": { "name": "beepblips-sing", "version": "1.1.0" }
 }
 ```
 
-`midi` 是绝对音高（0–127），`velocity` 为 0–2（0 表示静音）。打开时会做严格校验：非法 JSON、未知版本、原型污染键与超限文件都会被拒绝，当前工程不会被替换。
+`midi` 是绝对音高（0–127），`velocity` 为 0–2（0 表示静音），`pitchCurve` 的 progress 相对本音符时值、半音相对 `midi`（±24、最多 32 点），`glideIn` 为 0–0.5 秒。打开时会做严格校验：非法 JSON、未知版本、原型污染键与超限文件都会被拒绝，当前工程不会被替换；v1 文件会迁移为 v2 并按默认 `beepblips-ext` 打开（有 info 提示）。
 
 ### `.bbvb`：音色
 
@@ -130,7 +149,7 @@ JSON，上限 256 KiB。`barcode` 是稳定、可读的身份标识：3–48 个
   "version": 1,
   "barcode": "my-voice",
   "name": "My Voice",
-  "engine": { "name": "beepblips", "version": "1.0.0" },
+  "engine": { "name": "beepblips-ext", "version": "0.1.0" },
   "voice": {
     "register": 74,
     "tempo": 7,
@@ -149,7 +168,7 @@ JSON，上限 256 KiB。`barcode` 是稳定、可读的身份标识：3–48 个
 }
 ```
 
-工程只保存 `voicebank` barcode。音色缺失时界面会显示横幅，试听/播放用 `bibi` 占位，导出前再次确认；导入匹配的 `.bbvb` 后自动恢复。`register`、`tempo`、`contours` 在本工具的绝对音高/手写 Plan 模式下不影响听感，编辑器会明确标注。
+工程只保存 `voicebank` barcode。音色缺失时界面会显示横幅，试听/播放用 `reso` 占位，导出前再次确认；导入匹配的 `.bbvb` 后自动恢复。未知 barcode 按缺失音色处理。`engine.name` 可以是 `beepblips-ext` 或 `beepblips`（只记录来源，不限制使用）。`register`、`tempo`、`contours` 在本工具的绝对音高/手写 Plan 模式下不影响听感，编辑器会明确标注。
 
 ### `.ust`：UTAU 工程（仅导入）
 
@@ -187,9 +206,10 @@ JSON，上限 256 KiB。`barcode` 是稳定、可读的身份标识：3–48 个
 ```text
 src/
   app/           会话编排、文件读取、快捷键与卷帘动作
-  audio/         Worker 渲染协议、渲染客户端、Web Audio 播放、WAV 切片
+  audio/         Worker 渲染协议、渲染客户端、Web Audio 播放、WAV 切片、引擎错误文案
   components/    React 界面：编辑器外壳、钢琴卷帘、检查器、对话框
-  domain/        纯逻辑：工程与校验、卷帘几何/交互/绘制、歌词解析、UST、音色、Plan
+  domain/        纯逻辑：工程与校验、卷帘几何/交互/绘制、歌词解析、音高曲线、UST、音色、Plan
+  engine/        引擎适配层：beepblips-ext（默认）/ beepblips（经典）与能力表
   persistence/   IndexedDB：自动保存、备份槽、自定义音色
   store/         外部 store、撤销栈、警告派生
   ui/            中文文案、深色主题、格式化
@@ -204,8 +224,8 @@ scripts/         构建包装、内置音色生成、包体门禁、截图
 
 ### 测试说明
 
-- `pnpm test` 在 Node + jsdom 环境中运行领域逻辑与组件测试，音频用例直接调用真实引擎。
-- `pnpm e2e` 覆盖真实浏览器中的播放/下载、键盘编辑、UST 导入、无障碍与性能；Playwright 会先构建再用 `vite preview` 在 4173 端口启动服务。
+- `pnpm test` 在 Node + jsdom 环境中运行领域逻辑与组件测试，音频用例直接调用真实引擎（两个引擎都有契约与渲染用例）。
+- `pnpm e2e` 覆盖真实浏览器中的播放/下载、键盘编辑、UST 导入、引擎切换/音高曲线、无障碍与性能；Playwright 会先构建再用 `vite preview` 在 4173 端口启动服务。
 - 真实歌曲 UST 夹具不随仓库分发。把它们放进 `tests/fixtures/ust-real/` 后，对应的 golden 与 E2E 用例会自动启用；缺失时自动跳过。
 - CI 依次执行内置音色检查、类型检查、Lint、格式检查、单元/组件测试、构建、包体预算与 E2E。
 
@@ -215,13 +235,15 @@ scripts/         构建包装、内置音色生成、包体门禁、截图
 
 ## 限制
 
-- 单声部、单轨、一音符一音节；没有多轨、音高曲线、自动断句或 PV 画面。
+- 单声部、单轨、一音符一音节；没有多轨、音高曲线之外的自动表情、自动断句或 PV 画面。
+- 音高曲线为音符内单段折线（最多 32 点、±24 半音），不是逐采样编辑；classic 引擎下曲线/滑入保留但不生效，并有明确警告。
+- 单独促音（`っ`）仍按静音处理，不跨音符吸收到后一辅音；`particles` 等 ext 逐词读音规则未暴露（一音符一音节下无稳定语义）。
 - 界面仅有中文（简体）。
 - 不做 UST 回导出，也不支持 `.ustx` / MIDI 导入。
-- 工程列表 / 多工程管理不在 v1 范围内：一个当前工程 + 自动保存 + 文件存档。
+- 工程列表 / 多工程管理不在范围内：一个当前工程 + 自动保存 + 文件存档。
 
 ## 许可
 
-应用源码以 **AGPL-3.0-or-later** 发布，完整条款见 [LICENSE](LICENSE)。合成引擎与内置音色来自 [beepblips](https://monoiar.github.io/beepblips/)，按 **MIT** 许可归属，详见 [NOTICE](NOTICE)。
+应用源码以 **AGPL-3.0-or-later** 发布，完整条款见 [LICENSE](LICENSE)。合成引擎与内置音色来自 [beepblips](https://monoiar.github.io/beepblips/)（`@monoiar/beepblips@1.0.0` 与 `@monoiar/beepblips-ext@0.1.0`），按 **MIT** 许可归属，详见 [NOTICE](NOTICE)。
 
 (c) 2026 MIAR STAFF.

@@ -1,8 +1,8 @@
-import type { Voice } from '@monoiar/beepblips';
+import type { EngineId, Voice } from '../../engine/types';
 
-/** .bbvb v1 的引擎信息（beepblips.md §3.1）。 */
+/** .bbvb v1 的引擎信息（beepblips 或 beepblips-ext）。 */
 export interface VoicebankEngine {
-  name: 'beepblips';
+  name: EngineId;
   version: string;
 }
 

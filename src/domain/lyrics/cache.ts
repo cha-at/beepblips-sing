@@ -4,14 +4,14 @@ import type { LyricResolution } from './types';
 
 /**
  * 歌词解析缓存。
- * 键 = 语言 + 原始歌词；同一 token 在同一语言模式下结果恒定。
+ * 键 = 引擎 + 语言 + 原始歌词；同一 token 在同一引擎/语言下结果恒定。
  * 不持久化，重新打开工程/应用时重建。
  */
 export class LyricCache {
   private readonly cache = new Map<string, LyricResolution>();
 
   resolve(raw: string, options: ResolveLyricOptions): LyricResolution {
-    const key = `${options.language}\u0000${raw}`;
+    const key = `${options.engine}\u0000${options.language}\u0000${raw}`;
     const cached = this.cache.get(key);
     if (cached) return cached;
     const resolution = resolveLyric(raw, options);

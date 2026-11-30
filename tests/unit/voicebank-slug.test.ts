@@ -9,7 +9,15 @@ import {
 
 describe('音色 barcode 规则', () => {
   it('接受合法 slug', () => {
-    for (const slug of ['bibi', 'my-voice', 'voice-2026', '8bit', 'kawaii-2', 'a'.repeat(48)]) {
+    for (const slug of [
+      'reso',
+      'bibi',
+      'my-voice',
+      'voice-2026',
+      '8bit',
+      'kawaii-2',
+      'a'.repeat(48),
+    ]) {
       expect(isValidSlug(slug), slug).toBe(true);
     }
   });
@@ -33,15 +41,18 @@ describe('音色 barcode 规则', () => {
 
   it('内置 barcode 是保留值', () => {
     expect(BUILTIN_BARCODES).toHaveLength(10);
-    expect(isBuiltinBarcode('bibi')).toBe(true);
+    expect(BUILTIN_BARCODES).toContain('reso');
+    expect(isBuiltinBarcode('reso')).toBe(true);
     expect(isBuiltinBarcode('8bit')).toBe(true);
+    expect(isBuiltinBarcode('bibi')).toBe(false);
     expect(isBuiltinBarcode('my-voice')).toBe(false);
   });
 
   it('自定义 slug：格式、保留值与 builtin- 前缀', () => {
     expect(validateCustomSlug('my-voice')).toBeNull();
     expect(validateCustomSlug('Bibi')?.code).toBe('SLUG_FORMAT');
-    expect(validateCustomSlug('bibi')?.code).toBe('SLUG_RESERVED');
+    expect(validateCustomSlug('reso')?.code).toBe('SLUG_RESERVED');
+    expect(validateCustomSlug('bibi')).toBeNull();
     expect(validateCustomSlug('builtin-future')?.code).toBe('SLUG_PREFIX');
   });
 

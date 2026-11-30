@@ -7,7 +7,7 @@ import {
   visibleNotes,
 } from '../../src/domain/roll/render';
 import type { RollViewport } from '../../src/domain/roll/geometry';
-import { makeProject, sequenceNotes } from '../fixtures/projects';
+import { makeNote, makeProject, sequenceNotes } from '../fixtures/projects';
 
 interface Call {
   op: string;
@@ -26,6 +26,11 @@ function fakeCtx(calls: Call[]) {
     fillRect: record('fillRect'),
     strokeRect: record('strokeRect'),
     fillText: record('fillText'),
+    beginPath: record('beginPath'),
+    moveTo: record('moveTo'),
+    lineTo: record('lineTo'),
+    stroke: record('stroke'),
+    setLineDash: record('setLineDash'),
     measureText: (text: string) => ({ width: text.length * 7 }),
     fillStyle: '',
     strokeStyle: '',
@@ -310,6 +315,65 @@ describe('卷帘渲染', () => {
     const scrolled = ensureTickVisible(viewport, 9600);
     expect(scrolled.scrollTick).toBeGreaterThan(0);
     expect(ensureTickVisible(viewport, 100)).toBe(viewport);
+  });
+
+  it('曲线编辑模式绘制折线与控制点', () => {
+    const calls: Call[] = [];
+    const project = makeProject({
+      notes: [
+        makeNote({
+          id: 'a',
+          midi: 60,
+          pitchCurve: [
+            [0, 0],
+            [0.5, 2],
+            [1, 0],
+          ],
+        }),
+      ],
+    });
+    drawRoll({
+      ctx: fakeCtx(calls),
+      width: 800,
+      height: 360,
+      dpr: 1,
+      viewport,
+      project,
+      selection: new Set(['a']),
+      curveEditNoteId: 'a',
+    });
+
+    expect(calls.filter((call) => call.op === 'lineTo').length).toBeGreaterThanOrEqual(2);
+    expect(calls.filter((call) => call.op === 'stroke').length).toBeGreaterThanOrEqual(1);
+    const handles = calls.filter(
+      (call) => call.op === 'fillRect' && call.args[2] === 6 && call.args[3] === 6,
+    );
+    expect(handles).toHaveLength(3);
+  });
+
+  it('曲线编辑模式关闭时不绘制曲线', () => {
+    const calls: Call[] = [];
+    drawRoll({
+      ctx: fakeCtx(calls),
+      width: 800,
+      height: 360,
+      dpr: 1,
+      viewport,
+      project: makeProject({
+        notes: [
+          makeNote({
+            id: 'a',
+            midi: 60,
+            pitchCurve: [
+              [0, 0],
+              [1, 0],
+            ],
+          }),
+        ],
+      }),
+      selection: new Set(['a']),
+    });
+    expect(calls.filter((call) => call.op === 'stroke')).toHaveLength(0);
   });
 });
 

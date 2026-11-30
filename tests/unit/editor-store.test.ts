@@ -161,4 +161,20 @@ describe('Store 与撤销', () => {
     store.dispatch({ type: 'clearSelection' });
     expect(store.getState().selection).toEqual([]);
   });
+
+  it('曲线模式：单选时开启，多选/清空/替换工程时自动关闭，且不进历史', () => {
+    const store = storeWithNotes();
+    store.dispatch({ type: 'setSelection', ids: ['a'] });
+    store.dispatch({ type: 'setCurveMode', enabled: true });
+    expect(store.getState().curveMode).toBe(true);
+    expect(store.canUndo()).toBe(false);
+
+    store.dispatch({ type: 'selectAll' });
+    expect(store.getState().curveMode).toBe(false);
+
+    store.dispatch({ type: 'setSelection', ids: ['a'] });
+    store.dispatch({ type: 'setCurveMode', enabled: true });
+    store.dispatch({ type: 'replaceProject', project: makeProject(), label: '替换' });
+    expect(store.getState().curveMode).toBe(false);
+  });
 });

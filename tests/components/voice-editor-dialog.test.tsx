@@ -11,7 +11,7 @@ function setup(onSave = vi.fn(async (_record: unknown) => {})) {
   render(
     <VoiceEditorDialog
       source={source}
-      suggestedBarcode="bibi-2"
+      suggestedBarcode="reso-2"
       onCancel={onCancel}
       onPreview={onPreview}
       onSave={onSave}
@@ -24,7 +24,7 @@ function setup(onSave = vi.fn(async (_record: unknown) => {})) {
 describe('音色编辑器', () => {
   it('预填来源音色字段与建议 barcode', () => {
     const { scope } = setup();
-    expect((scope.getByLabelText(/barcode/) as HTMLInputElement).value).toBe('bibi-2');
+    expect((scope.getByLabelText(/barcode/) as HTMLInputElement).value).toBe('reso-2');
     expect((scope.getByLabelText('名称') as HTMLInputElement).value).toContain('副本');
     expect((scope.getByLabelText('breath（0–0.5）') as HTMLInputElement).value).toBe(
       String(source.voice.breath),
@@ -56,7 +56,7 @@ describe('音色编辑器', () => {
       name: string;
       voice: { breath: number };
     };
-    expect(record.barcode).toBe('bibi-2');
+    expect(record.barcode).toBe('reso-2');
     expect(record.name).toBe('我的气声');
     expect(record.voice.breath).toBeCloseTo(source.voice.breath, 9);
   });

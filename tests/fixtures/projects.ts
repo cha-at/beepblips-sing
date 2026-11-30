@@ -1,5 +1,6 @@
 import { createDefaultProject } from '../../src/domain/project/defaults';
 import type { Note, Project, TempoEvent } from '../../src/domain/project/types';
+import type { EngineId } from '../../src/engine';
 
 export function makeNote(partial: Partial<Note> & { id: string }): Note {
   return {
@@ -18,6 +19,7 @@ export interface MakeProjectOptions {
   endTick?: number;
   lyricLanguage?: Project['settings']['lyricLanguage'];
   voicebank?: string;
+  engine?: EngineId;
   title?: string;
 }
 
@@ -29,12 +31,13 @@ export function makeProject(options: MakeProjectOptions = {}): Project {
   return {
     ...project,
     title: options.title ?? '测试工程',
-    voicebank: options.voicebank ?? 'bibi',
+    voicebank: options.voicebank ?? 'reso',
     tempoMap: options.tempoMap ?? [{ tick: 0, bpm: 120 }],
     endTick: options.endTick ?? Math.max(15360, lastEnd),
     notes,
     settings: {
       ...project.settings,
+      engine: options.engine ?? project.settings.engine,
       lyricLanguage: options.lyricLanguage ?? 'auto',
     },
   };

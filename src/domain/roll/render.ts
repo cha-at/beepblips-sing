@@ -1,5 +1,6 @@
 import type { Note, Project } from '../project/types';
 import { PPQ } from '../project/types';
+import { MAX_CURVE_SEMITONES } from '../pitch/curve';
 import {
   clamp,
   isBlackKey,
@@ -11,6 +12,7 @@ import {
   pxPerTick,
   type RollViewport,
 } from './geometry';
+import { curvePointsForNote } from './curveHit';
 
 /** Canvas 配色；与 theme.css 的深色 token 保持一致（Canvas 无法直接读 CSS 变量）。 */
 export interface RollTheme {
@@ -32,6 +34,10 @@ export interface RollTheme {
   loopFill: string;
   loopEdge: string;
   loopDim: string;
+  /** 音高曲线编辑：参考带、曲线、控制点。 */
+  curveGuide: string;
+  curveLine: string;
+  curveHandle: string;
 }
 
 export const DEFAULT_ROLL_THEME: RollTheme = {
@@ -52,6 +58,9 @@ export const DEFAULT_ROLL_THEME: RollTheme = {
   loopFill: 'rgba(122, 162, 247, 0.22)',
   loopEdge: '#7aa2f7',
   loopDim: 'rgba(13, 15, 18, 0.45)',
+  curveGuide: 'rgba(122, 162, 247, 0.10)',
+  curveLine: '#7aa2f7',
+  curveHandle: '#e0b341',
 };
 
 export interface RollRenderInput {
@@ -73,6 +82,8 @@ export interface RollRenderInput {
   /** 循环区间；开启循环时区间外压暗。 */
   loop?: { startTick: number; endTick: number } | null;
   loopEnabled?: boolean;
+  /** 正在编辑音高曲线的音符 id（null 表示不显示曲线）。 */
+  curveEditNoteId?: string | null;
   theme?: RollTheme;
   ppq?: number;
 }
@@ -190,6 +201,12 @@ export function drawRoll(input: RollRenderInput): RollDrawStats {
     notesDrawn += 1;
   }
 
+  // 音高曲线（只画当前正在编辑的音符）
+  if (input.curveEditNoteId) {
+    const curveNote = visibleNotes.find((note) => note.id === input.curveEditNoteId);
+    if (curveNote) drawPitchCurve(ctx, curveNote, viewport, theme, ppq);
+  }
+
   // 循环区间：区间外压暗 + 顶部高亮带 + 两端竖线
   let loopDrawn = false;
   const loop = input.loop ?? null;
@@ -238,6 +255,53 @@ export function drawRoll(input: RollRenderInput): RollDrawStats {
   }
 
   return { notesDrawn, rowsDrawn, playheadDrawn, loopDrawn };
+}
+
+/**
+ * 绘制单个音符的音高曲线：±24 半音参考带 + 折线 + 方形控制点。
+ * 没有曲线时画一条虚线平直参考线（不写入工程）。
+ */
+export function drawPitchCurve(
+  ctx: CanvasRenderingContext2D,
+  note: Note,
+  viewport: RollViewport,
+  theme: RollTheme = DEFAULT_ROLL_THEME,
+  ppq: number = PPQ,
+): void {
+  const rect = noteRect(note, viewport, ppq);
+
+  const guideTop = midiToY(note.midi + MAX_CURVE_SEMITONES, viewport);
+  const guideBottom = midiToY(note.midi - MAX_CURVE_SEMITONES, viewport) + viewport.rowHeight;
+  ctx.fillStyle = theme.curveGuide;
+  ctx.fillRect(rect.x, guideTop, rect.width, guideBottom - guideTop);
+
+  const hasCurve = note.pitchCurve !== undefined && note.pitchCurve.length > 0;
+  const points = curvePointsForNote(note);
+
+  if (!hasCurve) ctx.setLineDash?.([4, 3]);
+  ctx.strokeStyle = theme.curveLine;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let index = 0; index < points.length; index += 1) {
+    const point = points[index];
+    if (!point) continue;
+    const x = rect.x + point[0] * rect.width;
+    const y = midiToY(note.midi + point[1], viewport) + viewport.rowHeight / 2;
+    if (index === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  if (!hasCurve) ctx.setLineDash?.([]);
+
+  for (const point of points) {
+    const x = rect.x + point[0] * rect.width;
+    const y = midiToY(note.midi + point[1], viewport) + viewport.rowHeight / 2;
+    ctx.fillStyle = theme.curveHandle;
+    ctx.fillRect(x - 3, y - 3, 6, 6);
+    ctx.strokeStyle = theme.background;
+    ctx.lineWidth = 1;
+    if (typeof ctx.strokeRect === 'function') ctx.strokeRect(x - 3, y - 3, 6, 6);
+  }
 }
 
 export interface RulerRenderInput {

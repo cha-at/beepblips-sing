@@ -78,6 +78,11 @@ export function HelpDialog({ onClose }: HelpDialogProps) {
         <p className="hint">{strings.help.scopeBody}</p>
       </section>
 
+      <section aria-label={strings.help.engineTitle}>
+        <h3 className="modal__section">{strings.help.engineTitle}</h3>
+        <p className="hint">{strings.help.engineBody}</p>
+      </section>
+
       <section aria-label={strings.help.privacyTitle}>
         <h3 className="modal__section">{strings.help.privacyTitle}</h3>
         <p className="hint">{strings.help.privacyBody}</p>
@@ -89,7 +94,13 @@ export function HelpDialog({ onClose }: HelpDialogProps) {
           <dt>{strings.help.version}</dt>
           <dd className="mono">{APP_VERSION}</dd>
           <dt>{strings.help.engine}</dt>
-          <dd className="mono">{ENGINES.beepblips}</dd>
+          <dd className="mono">
+            {ENGINES.primary.packageName}@{ENGINES.primary.version}
+          </dd>
+          <dt>{strings.help.engineClassic}</dt>
+          <dd className="mono">
+            {ENGINES.classic.packageName}@{ENGINES.classic.version}
+          </dd>
           <dt>{strings.help.license}</dt>
           <dd>{strings.help.licenseValue}</dd>
           <dt>{strings.help.source}</dt>

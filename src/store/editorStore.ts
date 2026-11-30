@@ -35,7 +35,9 @@ export interface EditorState {
   viewport: Viewport;
   /** 吸附步长（tick）；仅界面状态，不写入工程。 */
   snap: number;
-  /** 已解析的音色名称；null 表示缺失（用 bibi 占位）。 */
+  /** 音高曲线编辑模式；仅界面状态，不写入工程。 */
+  curveMode: boolean;
+  /** 已解析的音色名称；null 表示缺失（用 reso 占位）。 */
   voiceName: string | null;
   missingVoice: string | null;
   warnings: AppWarning[];
@@ -61,6 +63,7 @@ export type EditorAction =
   | { type: 'setFollowPlayhead'; enabled: boolean }
   | { type: 'setViewport'; viewport: Partial<Viewport> }
   | { type: 'setSnap'; snap: number }
+  | { type: 'setCurveMode'; enabled: boolean }
   | { type: 'setVoice'; voiceName: string | null; missingVoice: string | null }
   | { type: 'setWarnings'; warnings: AppWarning[] }
   | { type: 'setSaveState'; saveState: SaveState; saveError?: string | null }
@@ -114,6 +117,7 @@ export class EditorStore {
       followPlayhead: true,
       viewport: { ...DEFAULT_VIEWPORT },
       snap: DEFAULT_SNAP_TICKS,
+      curveMode: false,
       voiceName: null,
       missingVoice: null,
       warnings: [],
@@ -141,6 +145,7 @@ export class EditorStore {
   dispatch(action: EditorAction): void {
     switch (action.type) {
       case 'replaceProject':
+        if (this.state.curveMode) this.patch({ curveMode: false });
         this.commitProject(action.project, action.label);
         return;
       case 'updateProject': {
@@ -208,6 +213,9 @@ export class EditorStore {
         return;
       case 'setSnap':
         this.patch({ snap: Math.max(1, Math.round(action.snap)) });
+        return;
+      case 'setCurveMode':
+        this.patch({ curveMode: action.enabled });
         return;
       case 'setVoice':
         this.patch({ voiceName: action.voiceName, missingVoice: action.missingVoice });
@@ -299,16 +307,28 @@ export class EditorStore {
     ) {
       return;
     }
-    this.patch({ selection: filtered });
+    this.patch({
+      selection: filtered,
+      curveMode: filtered.length === 1 ? this.state.curveMode : false,
+    });
   }
 
   /** 撤销/删除后保留仍然存在的选中项。 */
   private pruneSelection(): void {
-    if (this.state.selection.length === 0) return;
+    if (this.state.selection.length === 0) {
+      if (this.state.curveMode) this.patch({ curveMode: false });
+      return;
+    }
     const existing = new Set(this.state.project.notes.map((note) => note.id));
     const filtered = this.state.selection.filter((id) => existing.has(id));
-    if (filtered.length !== this.state.selection.length) {
-      this.patch({ selection: filtered });
+    if (
+      filtered.length !== this.state.selection.length ||
+      (filtered.length !== 1 && this.state.curveMode)
+    ) {
+      this.patch({
+        selection: filtered,
+        curveMode: filtered.length === 1 ? this.state.curveMode : false,
+      });
     }
   }
 

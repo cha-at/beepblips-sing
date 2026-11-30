@@ -1,3 +1,5 @@
+import { ENGINE_META } from '../../engine/meta';
+import { isEngineId } from '../../engine/types';
 import { hasControlCharacters } from '../text/controlChars';
 import { isValidSlug } from './slug';
 import type { Voicebank } from './types';
@@ -166,16 +168,24 @@ export function validateVoicebank(
   if (!isRecord(engine)) {
     error('BBVB_ENGINE', 'engine', 'engine 必须是对象');
   } else {
-    if (engine.name !== 'beepblips')
-      error('BBVB_ENGINE', 'engine.name', 'engine.name 必须为 "beepblips"');
+    if (!isEngineId(engine.name)) {
+      error('BBVB_ENGINE', 'engine.name', 'engine.name 必须为 "beepblips" 或 "beepblips-ext"');
+    }
     if (typeof engine.version !== 'string' || !/^\d+\.\d+\.\d+/.test(engine.version)) {
       error('BBVB_ENGINE', 'engine.version', 'engine.version 必须是 semver 字符串');
-    } else if (!engine.version.startsWith('1.0')) {
-      warn(
-        'BBVB_ENGINE_VERSION',
-        'engine.version',
-        `该音色由 beepblips ${engine.version} 创建，当前引擎为 1.0.0，听感可能不同`,
-      );
+    } else if (isEngineId(engine.name)) {
+      const meta = ENGINE_META[engine.name];
+      const compatibleFamily =
+        engine.name === 'beepblips-ext'
+          ? engine.version.startsWith('0.1')
+          : engine.version.startsWith('1.0');
+      if (!compatibleFamily) {
+        warn(
+          'BBVB_ENGINE_VERSION',
+          'engine.version',
+          `该音色由 ${engine.name} ${engine.version} 创建，当前对应引擎为 ${meta.version}，听感可能不同`,
+        );
+      }
     }
     for (const key of Object.keys(engine)) {
       if (key !== 'name' && key !== 'version')
@@ -327,7 +337,7 @@ function sanitize(record: Voicebank): Voicebank {
     version: 1,
     barcode: record.barcode,
     name: record.name,
-    engine: { name: 'beepblips', version: record.engine.version },
+    engine: { name: record.engine.name, version: record.engine.version },
     voice: record.voice,
   };
   if (description !== undefined) result.description = description;

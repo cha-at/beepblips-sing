@@ -14,3 +14,4 @@ supportedArchitectures:
     - x64
 minimumReleaseAgeExclude:
   - '@monoiar/beepblips@1.0.0'
+  - '@monoiar/beepblips-ext@0.1.0'

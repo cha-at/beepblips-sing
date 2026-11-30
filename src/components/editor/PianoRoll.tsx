@@ -38,6 +38,7 @@ import {
   type PointerInput,
   type RollAction,
 } from '../../domain/roll/interaction';
+import { hitCurvePoint } from '../../domain/roll/curveHit';
 
 export interface PianoRollProps {
   project: Project;
@@ -60,6 +61,8 @@ export interface PianoRollProps {
   followPlayhead?: boolean;
   /** 每次自增表示请求“适应窗口”（与 lyricEditRequest 同一套计数器模式）。 */
   fitRequest?: number;
+  /** 音高曲线编辑模式（仅单选音符时生效）。 */
+  curveMode?: boolean;
 }
 
 interface Size {
@@ -120,10 +123,12 @@ export function PianoRoll({
   loopEnabled = false,
   followPlayhead = false,
   fitRequest,
+  curveMode = false,
 }: PianoRollProps) {
   const [drag, setDrag] = useState<DragState>(IDLE);
   const [editingId, setEditingId] = useState<string | null>(null);
   const dragRef = useRef<DragState>(IDLE);
+  const curveNoteId = curveMode && selection.length === 1 ? (selection[0] ?? null) : null;
   const apply = useCallback(
     (actions: RollAction[]) => {
       if (actions.length > 0) onActions?.(actions);
@@ -206,6 +211,7 @@ export function PianoRoll({
       marquee: marqueeRect(drag, effectiveViewport),
       loop,
       loopEnabled,
+      curveEditNoteId: curveNoteId,
       ppq: PPQ,
     });
   }, [
@@ -221,6 +227,7 @@ export function PianoRoll({
     drag,
     loop,
     loopEnabled,
+    curveNoteId,
   ]);
 
   // 标尺
@@ -394,6 +401,7 @@ export function PianoRoll({
     viewport: effectiveViewport,
     selection,
     snap,
+    curveMode: curveNoteId !== null,
   });
 
   const toInput = (event: React.PointerEvent<HTMLCanvasElement>): PointerInput => {
@@ -415,6 +423,13 @@ export function PianoRoll({
       return;
     }
     const input = toInput(event);
+    if (curveNoteId) {
+      const curveNote = project.notes.find((note) => note.id === curveNoteId);
+      if (curveNote && hitCurvePoint(input, curveNote, effectiveViewport, PPQ) !== null) {
+        canvas.style.cursor = 'ns-resize';
+        return;
+      }
+    }
     const hit = hitTest({ x: input.x, y: input.y }, project.notes, effectiveViewport, {
       ppq: PPQ,
       snap,
@@ -488,8 +503,20 @@ export function PianoRoll({
       PPQ,
     );
     const result = onDoubleClick(input, interactionEnv());
-    if (result?.kind === 'create') apply([{ type: 'createNote', note: result.note }]);
-    if (result?.kind === 'edit-lyric') openLyricEditor(result.id);
+    if (!result) return;
+    if (result.kind === 'create') {
+      apply([{ type: 'createNote', note: result.note }]);
+      return;
+    }
+    if (result.kind === 'edit-lyric') {
+      openLyricEditor(result.id);
+      return;
+    }
+    apply([
+      { type: 'beginTransaction', label: result.label },
+      { type: 'changeNotes', label: result.label, changes: result.changes },
+      { type: 'commitTransaction' },
+    ]);
   };
 
   const handleRulerPointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
@@ -607,7 +634,7 @@ export function PianoRoll({
         onPointerCancel={cancelDrag}
         onDoubleClick={handleDoubleClick}
         role="img"
-        aria-label={`${strings.roll.label}：${project.notes.length} 个音符，当前可见 ${visibleCount} 个。${strings.roll.hint}`}
+        aria-label={`${strings.roll.label}：${project.notes.length} 个音符，当前可见 ${visibleCount} 个。${strings.roll.hint}${curveNoteId ? ` ${strings.roll.curveHint}` : ''}`}
         data-testid="piano-roll-canvas"
       />
       <ScrollBar

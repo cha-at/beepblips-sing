@@ -33,6 +33,22 @@ describe('Worker 渲染任务', () => {
     expect(transfer).toHaveLength(1);
   });
 
+  it('按工程 settings.engine 选择渲染引擎', () => {
+    const project = makeProject({ notes: [makeNote({ id: 'a', lyric: 'し' })] });
+    const ext = executeRenderRequest(request({ project }));
+    const classic = executeRenderRequest(
+      request({ project: { ...project, settings: { ...project.settings, engine: 'beepblips' } } }),
+    );
+    expect(ext.response.ok).toBe(true);
+    expect(classic.response.ok).toBe(true);
+    if (!ext.response.ok || ext.response.kind !== 'samples') throw new Error('unexpected');
+    if (!classic.response.ok || classic.response.kind !== 'samples') throw new Error('unexpected');
+    const extSamples = ext.response.samples;
+    const classicSamples = classic.response.samples;
+    expect(extSamples.length).toBe(classicSamples.length);
+    expect(extSamples.some((value, index) => value !== classicSamples[index])).toBe(true);
+  });
+
   it('无发声音符时返回 NO_AUDIO 错误而不是空音频', () => {
     const { response } = executeRenderRequest(
       request({ project: makeProject({ notes: [makeNote({ id: 'a', lyric: 'っ' })] }) }),

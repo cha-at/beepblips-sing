@@ -38,7 +38,7 @@ describe('应用外壳（视觉基线）', () => {
     expect(status.getByText(strings.statusbar.problems)).toBeTruthy();
     expect(status.getByText(strings.statusbar.voice)).toBeTruthy();
     expect(status.getByText(/保存/)).toBeTruthy();
-    expect(status.getByText('bibi')).toBeTruthy();
+    expect(status.getByText('reso')).toBeTruthy();
   });
 
   it('空工程显示空状态与三个入口', () => {

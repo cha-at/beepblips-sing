@@ -2,7 +2,9 @@ import { isValidSlug } from '../voicebank/slug';
 import type { AppWarning } from '../warnings';
 import { hasControlCharacters } from '../text/controlChars';
 import { assertValidTempoMap, secondsAtTick } from '../time/tempoMap';
-import { PPQ, type LyricLanguage, type Project } from './types';
+import { DEFAULT_ENGINE, isEngineId } from '../../engine/types';
+import { normalizeCurve, validateCurve } from '../pitch/curve';
+import { PPQ, PROJECT_VERSION, type LyricLanguage, type Project } from './types';
 
 /** 工程容量限制。 */
 export const MAX_NOTES = 10_000;
@@ -27,8 +29,23 @@ const KNOWN_PROJECT_KEYS = new Set([
   'updatedAt',
 ]);
 
-const KNOWN_NOTE_KEYS = new Set(['id', 'start', 'length', 'midi', 'lyric', 'velocity']);
-const KNOWN_SETTINGS_KEYS = new Set(['sampleRate', 'normalize', 'masterGain', 'lyricLanguage']);
+const KNOWN_NOTE_KEYS = new Set([
+  'id',
+  'start',
+  'length',
+  'midi',
+  'lyric',
+  'velocity',
+  'pitchCurve',
+  'glideIn',
+]);
+const KNOWN_SETTINGS_KEYS = new Set([
+  'engine',
+  'sampleRate',
+  'normalize',
+  'masterGain',
+  'lyricLanguage',
+]);
 const KNOWN_TIME_SIGNATURE_KEYS = new Set(['numerator', 'denominator']);
 const KNOWN_TEMPO_KEYS = new Set(['tick', 'bpm']);
 
@@ -97,13 +114,14 @@ export function validateProject(value: unknown, options: ValidateOptions = {}): 
   if (value.format !== 'bbsong') {
     error('PROJECT_FORMAT', 'format', 'format 必须为 "bbsong"');
   }
-  if (value.version !== 1) {
+  const inputVersion = value.version === 1 || value.version === 2 ? value.version : null;
+  if (inputVersion === null) {
     error(
       'PROJECT_VERSION',
       'version',
-      typeof value.version === 'number' && value.version > 1
-        ? `工程版本 ${value.version} 高于本应用支持的 1，请升级应用`
-        : 'version 必须为 1',
+      typeof value.version === 'number' && value.version > PROJECT_VERSION
+        ? `工程版本 ${value.version} 高于本应用支持的 ${PROJECT_VERSION}，请升级应用`
+        : `version 必须为 1 或 ${PROJECT_VERSION}`,
     );
   }
   if (value.ppq !== PPQ) {
@@ -184,6 +202,24 @@ export function validateProject(value: unknown, options: ValidateOptions = {}): 
       if (!KNOWN_SETTINGS_KEYS.has(key)) {
         warn('PROJECT_UNKNOWN_FIELD', `settings.${key}`, `忽略未知字段 settings.${key}`);
       }
+    }
+    const engine = settings.engine;
+    if (engine === undefined) {
+      if (inputVersion === 2) {
+        error('PROJECT_ENGINE', 'settings.engine', 'v2 工程必须包含 settings.engine');
+      } else {
+        warn(
+          'PROJECT_ENGINE_DEFAULTED',
+          'settings.engine',
+          '旧工程缺少合成引擎，已按默认 beepblips-ext 打开',
+        );
+      }
+    } else if (!isEngineId(engine)) {
+      error(
+        'PROJECT_ENGINE',
+        'settings.engine',
+        'settings.engine 只能是 beepblips-ext 或 beepblips',
+      );
     }
     const sampleRate = settings.sampleRate;
     if (sampleRate !== 44100 && sampleRate !== 48000) {
@@ -274,6 +310,22 @@ export function validateProject(value: unknown, options: ValidateOptions = {}): 
         error('PROJECT_NOTE_VELOCITY', `${path}.velocity`, 'velocity 必须在 0–2 之间');
       }
 
+      const pitchCurve = note.pitchCurve;
+      if (pitchCurve !== undefined && !(Array.isArray(pitchCurve) && pitchCurve.length === 0)) {
+        const curveIssue = validateCurve(pitchCurve);
+        if (curveIssue) {
+          const pointPath = curveIssue.index === undefined ? '' : `[${curveIssue.index}]`;
+          error('PROJECT_PITCH_CURVE', `${path}.pitchCurve${pointPath}`, curveIssue.message);
+        }
+      }
+
+      const glideIn = note.glideIn;
+      if (glideIn !== undefined) {
+        if (!isFiniteNumber(glideIn) || glideIn < 0 || glideIn > 0.5) {
+          error('PROJECT_GLIDE', `${path}.glideIn`, 'glideIn 必须在 0–0.5 秒之间');
+        }
+      }
+
       const noteStart = start as number;
       const noteEnd = noteStart + (length as number);
       if (Number.isInteger(endTick) && noteEnd > (endTick as number)) {
@@ -325,10 +377,13 @@ export function validateProject(value: unknown, options: ValidateOptions = {}): 
 /** 补齐兼容默认值（仅限规格明确允许的兼容项）。 */
 function normalizeProject(project: Project): Project {
   const language: LyricLanguage = project.settings.lyricLanguage ?? 'auto';
+  const engine = isEngineId(project.settings.engine) ? project.settings.engine : DEFAULT_ENGINE;
   const { createdAt, updatedAt, ...rest } = project;
   const result: Project = {
     ...rest,
-    settings: { ...project.settings, lyricLanguage: language },
+    version: PROJECT_VERSION,
+    notes: project.notes.map(normalizeNote),
+    settings: { ...project.settings, engine, lyricLanguage: language },
   };
   if (typeof createdAt === 'string' && !Number.isNaN(Date.parse(createdAt))) {
     result.createdAt = createdAt;
@@ -337,6 +392,25 @@ function normalizeProject(project: Project): Project {
     result.updatedAt = updatedAt;
   }
   return result;
+}
+
+/** 规范化单个音符的可选曲线字段：补齐端点、删除空曲线与 0 滑入。 */
+function normalizeNote(note: Project['notes'][number]): Project['notes'][number] {
+  let next = note;
+  if (note.pitchCurve !== undefined) {
+    if (note.pitchCurve.length === 0) {
+      next = { ...next };
+      delete next.pitchCurve;
+    } else {
+      const curve = normalizeCurve(note.pitchCurve);
+      if (curve !== note.pitchCurve) next = { ...next, pitchCurve: curve };
+    }
+  }
+  if (next.glideIn !== undefined && !(next.glideIn > 0)) {
+    next = { ...next };
+    delete next.glideIn;
+  }
+  return next;
 }
 
 /** 校验失败转成 UI 警告。 */

@@ -1,4 +1,6 @@
-import type { Voice } from '@monoiar/beepblips';
+import type { Voice } from '../../engine/types';
+import { DEFAULT_ENGINE } from '../../engine/types';
+import { ENGINE_META } from '../../engine/meta';
 import type { Voicebank } from './types';
 import { validateCustomSlug } from './slug';
 import { VIBRATO_RANGES, VOICE_NUMBER_RANGES, validateVoicebank } from './validate';
@@ -230,7 +232,7 @@ export function validateDraft(draft: VoiceDraft): DraftValidation {
     version: 1,
     barcode: draft.barcode.trim(),
     name: draft.name.trim(),
-    engine: { name: 'beepblips', version: '1.0.0' },
+    engine: { name: DEFAULT_ENGINE, version: ENGINE_META[DEFAULT_ENGINE].version },
     voice: voice as unknown as Voice,
   };
   if (draft.description.trim()) record.description = draft.description.trim();
@@ -252,7 +254,7 @@ export function draftToRecord(draft: VoiceDraft, voice: Voice): Voicebank {
     version: 1,
     barcode: draft.barcode.trim(),
     name: draft.name.trim(),
-    engine: { name: 'beepblips', version: '1.0.0' },
+    engine: { name: DEFAULT_ENGINE, version: ENGINE_META[DEFAULT_ENGINE].version },
     voice,
     createdAt: new Date().toISOString(),
   };

@@ -60,7 +60,13 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text-summary', 'html'],
-      include: ['src/domain/**', 'src/audio/**', 'src/store/**', 'src/persistence/**'],
+      include: [
+        'src/domain/**',
+        'src/audio/**',
+        'src/engine/**',
+        'src/store/**',
+        'src/persistence/**',
+      ],
     },
   },
 });

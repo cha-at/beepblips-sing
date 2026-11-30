@@ -11,6 +11,9 @@ importers:
       '@monoiar/beepblips':
         specifier: 1.0.0
         version: 1.0.0
+      '@monoiar/beepblips-ext':
+        specifier: 0.1.0
+        version: 0.1.0
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -446,6 +449,11 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@monoiar/beepblips-ext@0.1.0':
+    resolution: {integrity: sha512-k2yiiYIxn13Y3ApRuvtTaFRIlW4qFnHUpkMDboZYbU97dLzlgIMH1Newex/+w1yIWjY9QNxqdpsw/cFRd2Cv/A==}
+    engines: {node: '>=22'}
+    hasBin: true
 
   '@monoiar/beepblips@1.0.0':
     resolution: {integrity: sha512-+6z2/8OEPO7R9Y//WtP6X1BJsEQzxOc52GrFk45EuaztlLljW8jsf761fNVS3UTZqiSEyc38LPcNy3yAzk0V/g==}
@@ -2023,6 +2031,8 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  '@monoiar/beepblips-ext@0.1.0': {}
 
   '@monoiar/beepblips@1.0.0': {}
 

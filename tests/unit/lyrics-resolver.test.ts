@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_ENGINE, type EngineId } from '../../src/engine';
 import { LyricCache } from '../../src/domain/lyrics/cache';
 import { normalizeLyric } from '../../src/domain/lyrics/normalize';
 import { isRomajiToken, romajiToKana } from '../../src/domain/lyrics/romaji';
 import { isPinyinToken, resolveLyric } from '../../src/domain/lyrics/resolver';
 import { isSyllable } from '../../src/domain/lyrics/types';
 
-const ja = { language: 'ja' as const };
-const zh = { language: 'zh' as const };
-const auto = { language: 'auto' as const };
+const engine = DEFAULT_ENGINE;
+const ja = { language: 'ja' as const, engine };
+const zh = { language: 'zh' as const, engine };
+const auto = { language: 'auto' as const, engine };
 
-function syll(raw: string, options: { language: 'auto' | 'ja' | 'zh' }) {
-  const resolution = resolveLyric(raw, options);
+function syll(raw: string, options: { language: 'auto' | 'ja' | 'zh'; engine?: EngineId }) {
+  const resolution = resolveLyric(raw, { engine: DEFAULT_ENGINE, ...options });
   if (!isSyllable(resolution)) throw new Error(`${raw} 不是音节：${resolution.kind}`);
   return resolution;
 }
@@ -66,8 +68,8 @@ describe('歌词解析', () => {
     const wo = syll('wo', zh);
     expect(wo.tone).toBe(0);
 
-    expect(isPinyinToken('tsu')).toBe(false);
-    expect(isPinyinToken('ni3')).toBe(true);
+    expect(isPinyinToken('tsu', engine)).toBe(false);
+    expect(isPinyinToken('ni3', engine)).toBe(true);
   });
 
   it('auto：假名优先，其次“有效罗马音非拼音”，再拼音', () => {
@@ -164,5 +166,22 @@ describe('歌词解析', () => {
     const a = resolveLyric('にゃ', ja);
     const b = resolveLyric('にゃ', ja);
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+  });
+
+  it('ext 解析带音素细节，classic 不带', () => {
+    const ext = syll('し', { language: 'ja', engine: 'beepblips-ext' });
+    expect(ext.phonemes?.onset.symbol).toBe('ɕ');
+    expect(ext.phonemes?.onset.place).toBe('alveolo-palatal');
+
+    const classic = syll('し', { language: 'ja', engine: 'beepblips' });
+    expect(classic.phonemes).toBeUndefined();
+  });
+
+  it('解析缓存按引擎分开', () => {
+    const cache = new LyricCache();
+    const ext = cache.resolve('か', { language: 'ja', engine: 'beepblips-ext' });
+    const classic = cache.resolve('か', { language: 'ja', engine: 'beepblips' });
+    expect(classic).not.toBe(ext);
+    expect(cache.size).toBe(2);
   });
 });

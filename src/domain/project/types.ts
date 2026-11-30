@@ -1,6 +1,13 @@
-/** 工程数据模型（.bbsong v1）。 */
+/** 工程数据模型（.bbsong v2）。 */
+
+import type { EngineId } from '../../engine/types';
+import type { CurvePoint } from '../pitch/curve';
+
+export { DEFAULT_ENGINE } from '../../engine/types';
 
 export const PPQ = 480 as const;
+/** 当前写入的工程格式版本；读取时仍兼容 v1。 */
+export const PROJECT_VERSION = 2 as const;
 
 export type LyricLanguage = 'auto' | 'ja' | 'zh';
 export type SampleRate = 44100 | 48000;
@@ -18,6 +25,8 @@ export interface TimeSignature {
 }
 
 export interface ProjectSettings {
+  /** 工程级合成引擎；新工程默认 beepblips-ext。 */
+  engine: EngineId;
   sampleRate: SampleRate;
   normalize: boolean;
   masterGain: number;
@@ -37,11 +46,18 @@ export interface Note {
   lyric: string;
   /** 0..2；0 为静音。 */
   velocity: number;
+  /**
+   * 音符内音高曲线：progress 0..1 相对本音符时值，semitones 相对 midi（±24），
+   * 最多 32 点，按 progress 严格升序。仅 beepblips-ext 生效。
+   */
+  pitchCurve?: CurvePoint[];
+  /** 从上一事件滑入的秒数（0 < x ≤ 0.5）；仅 beepblips-ext 生效。 */
+  glideIn?: number;
 }
 
 export interface Project {
   format: 'bbsong';
-  version: 1;
+  version: typeof PROJECT_VERSION;
   title: string;
   voicebank: string;
   ppq: typeof PPQ;

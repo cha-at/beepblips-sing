@@ -17,6 +17,35 @@ import type { SampleRate } from '../../src/audio/protocol';
 const bibi = VOICES.bibi;
 if (!bibi) throw new Error('缺少 bibi');
 
+describe('音频签名', () => {
+  it('区分引擎与音高曲线', () => {
+    const project = makeProject({ notes: [makeNote({ id: 'a' })] });
+    const settings = { sampleRate: 44100 as const, normalize: true, masterGain: 1 };
+    const ext = audioSignature(project, settings);
+    const classic = audioSignature(
+      { ...project, settings: { ...project.settings, engine: 'beepblips' } },
+      settings,
+    );
+    const curve = audioSignature(
+      {
+        ...project,
+        notes: [
+          {
+            ...project.notes[0]!,
+            pitchCurve: [
+              [0, 0],
+              [1, 1],
+            ],
+          },
+        ],
+      },
+      settings,
+    );
+    expect(classic).not.toBe(ext);
+    expect(curve).not.toBe(ext);
+  });
+});
+
 function fakeRenderer(): RendererLike & { renderCalls: number; wavCalls: number } {
   const renderer = {
     renderCalls: 0,

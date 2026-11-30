@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { VOICES } from '@monoiar/beepblips';
+import { VOICES } from '@monoiar/beepblips-ext';
 import {
   MAX_BBVB_BYTES,
   parseVoicebank,
@@ -10,8 +10,8 @@ import {
 import { BUILTIN_ENTRIES, findBuiltin, placeholderEntry } from '../../src/domain/voicebank/builtin';
 import type { Voicebank } from '../../src/domain/voicebank/types';
 
-const bibi = VOICES.bibi;
-if (!bibi) throw new Error('缺少 bibi');
+const reso = VOICES.reso;
+if (!reso) throw new Error('缺少 reso');
 
 function record(overrides: Partial<Voicebank> = {}): Voicebank {
   return {
@@ -20,7 +20,7 @@ function record(overrides: Partial<Voicebank> = {}): Voicebank {
     barcode: 'my-voice',
     name: '我的音色',
     engine: { name: 'beepblips', version: '1.0.0' },
-    voice: structuredClone(bibi) as Voicebank['voice'],
+    voice: structuredClone(reso) as Voicebank['voice'],
     ...overrides,
   };
 }
@@ -50,7 +50,7 @@ describe('.bbvb 校验', () => {
   });
 
   it('缺少必填 voice 字段或越界都报错并给出字段路径', () => {
-    const missing = structuredClone(bibi) as Record<string, unknown>;
+    const missing = structuredClone(reso) as Record<string, unknown>;
     delete missing.breath;
     const missingResult = validateVoicebank(record({ voice: missing as never }));
     expect(missingResult.ok).toBe(false);
@@ -58,7 +58,7 @@ describe('.bbvb 校验', () => {
       expect(missingResult.errors.map((issue) => issue.path)).toContain('voice.breath');
     }
 
-    const outOfRange = { ...structuredClone(bibi), register: 500 } as Voicebank['voice'];
+    const outOfRange = { ...structuredClone(reso), register: 500 } as Voicebank['voice'];
     const rangeResult = validateVoicebank(record({ voice: outOfRange }));
     expect(rangeResult.ok).toBe(false);
     if (!rangeResult.ok) {
@@ -68,25 +68,25 @@ describe('.bbvb 校验', () => {
 
   it('嵌套对象与 vowels 校验', () => {
     const badVibrato = {
-      ...structuredClone(bibi),
+      ...structuredClone(reso),
       vibrato: { rate: -1, depth: 1, onset: 0 },
     } as Voicebank['voice'];
     expect(validateVoicebank(record({ voice: badVibrato })).ok).toBe(false);
 
     const badContours = {
-      ...structuredClone(bibi),
-      contours: { ...bibi.contours, decline: [1] },
+      ...structuredClone(reso),
+      contours: { ...reso.contours, decline: [1] },
     } as unknown as Voicebank['voice'];
     expect(validateVoicebank(record({ voice: badContours })).ok).toBe(false);
 
     const badVowels = {
-      ...structuredClone(bibi),
+      ...structuredClone(reso),
       vowels: { a: [1, 2, -3] },
     } as Voicebank['voice'];
     expect(validateVoicebank(record({ voice: badVowels })).ok).toBe(false);
 
     const goodVowels = {
-      ...structuredClone(bibi),
+      ...structuredClone(reso),
       vowels: { a: [800, 1200, 2500] },
     } as Voicebank['voice'];
     expect(validateVoicebank(record({ voice: goodVowels })).ok).toBe(true);
@@ -99,10 +99,15 @@ describe('.bbvb 校验', () => {
     expect(validateVoicebank(record({ engine: { name: 'beepblips', version: 'abc' } })).ok).toBe(
       false,
     );
-    const other = validateVoicebank(record({ engine: { name: 'beepblips', version: '1.2.0' } }));
+    const other = validateVoicebank(record({ engine: { name: 'beepblips', version: '2.0.0' } }));
     expect(other.ok).toBe(true);
     if (other.ok)
       expect(other.warnings.map((warning) => warning.code)).toContain('BBVB_ENGINE_VERSION');
+
+    const ext = validateVoicebank(record({ engine: { name: 'beepblips-ext', version: '0.2.0' } }));
+    expect(ext.ok).toBe(true);
+    if (ext.ok)
+      expect(ext.warnings.map((warning) => warning.code)).toContain('BBVB_ENGINE_VERSION');
   });
 
   it('未知字段只警告、原型污染键直接拒绝', () => {
@@ -143,20 +148,20 @@ describe('内置音色', () => {
     }
   });
 
-  it('voice 与引擎 VOICES 深度一致，engine.version 与包版本一致', () => {
+  it('voice 与 ext VOICES 深度一致，engine.version 与包版本一致', () => {
     for (const entry of BUILTIN_ENTRIES) {
       const preset = VOICES[entry.record.barcode];
       expect(preset, entry.record.barcode).toBeDefined();
       expect(entry.record.voice).toEqual(preset);
-      expect(entry.record.engine).toEqual({ name: 'beepblips', version: '1.0.0' });
+      expect(entry.record.engine).toEqual({ name: 'beepblips-ext', version: '0.1.0' });
       expect(entry.record.license).toBe('MIT');
       expect(entry.origin).toBe('builtin');
     }
   });
 
   it('查找与占位音色', () => {
-    expect(findBuiltin('bibi')?.record.barcode).toBe('bibi');
+    expect(findBuiltin('reso')?.record.barcode).toBe('reso');
     expect(findBuiltin('nope')).toBeUndefined();
-    expect(placeholderEntry()?.record.barcode).toBe('bibi');
+    expect(placeholderEntry()?.record.barcode).toBe('reso');
   });
 });

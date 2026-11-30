@@ -1,8 +1,9 @@
+import { DEFAULT_ENGINE, type EngineId } from '../../engine/types';
 import { LyricCache } from '../lyrics/cache';
 import { containsKana, isPinyinToken } from '../lyrics/resolver';
 import { isRomajiToken } from '../lyrics/romaji';
 import type { LyricResolution } from '../lyrics/types';
-import type { Note, Project } from '../project/types';
+import { PROJECT_VERSION, type Note, type Project } from '../project/types';
 import { HARD_DURATION_SECONDS, SOFT_DURATION_SECONDS, validateProject } from '../project/validate';
 import { secondsAtTick } from '../time/tempoMap';
 import { APP_VERSION } from '../../version';
@@ -17,6 +18,8 @@ export interface ConvertOptions {
   fileName?: string;
   /** 'auto' → 按 §8.8.1 自动检测；'ja'/'zh' → 用户覆盖。 */
   lyricLanguage: 'auto' | ResolvedLyricLanguage;
+  /** 目标合成引擎；缺省 beepblips-ext。 */
+  engine?: EngineId;
   fileSize?: number;
   encoding?: ImportReport['encoding'];
   now?: Date;
@@ -41,15 +44,18 @@ function isContinuationToken(token: string): boolean {
 }
 
 /** 自动判定歌词语言。 */
-export function detectLyricLanguage(parsed: ParsedUst): ResolvedLyricLanguage {
+export function detectLyricLanguage(
+  parsed: ParsedUst,
+  engine: EngineId = DEFAULT_ENGINE,
+): ResolvedLyricLanguage {
   const tokens = parsed.notes
     .map((note) => note.lyric.trim())
     .filter((token) => token.length > 0 && !isContinuationToken(token) && token !== '-');
   const hasKana = tokens.some((token) => containsKana(token));
   if (hasKana) return 'ja';
-  const romajiOnly = tokens.some((token) => isRomajiToken(token) && !isPinyinSafe(token));
+  const romajiOnly = tokens.some((token) => isRomajiToken(token) && !isPinyinSafe(token, engine));
   if (romajiOnly) return 'ja';
-  if (tokens.some((token) => isPinyinSafe(token))) return 'zh';
+  if (tokens.some((token) => isPinyinSafe(token, engine))) return 'zh';
   if (tokens.some((token) => isRomajiToken(token))) return 'ja';
   return 'zh';
 }
@@ -57,11 +63,12 @@ export function detectLyricLanguage(parsed: ParsedUst): ResolvedLyricLanguage {
 const pinyinCache = new Map<string, boolean>();
 
 /** 以引擎拼音解析作为判定，避免用正则把英文误判为拼音。 */
-function isPinyinSafe(token: string): boolean {
-  const cached = pinyinCache.get(token);
+function isPinyinSafe(token: string, engine: EngineId): boolean {
+  const key = `${engine}\u0000${token}`;
+  const cached = pinyinCache.get(key);
   if (cached !== undefined) return cached;
-  const result = isPinyinToken(token);
-  pinyinCache.set(token, result);
+  const result = isPinyinToken(token, engine);
+  pinyinCache.set(key, result);
   return result;
 }
 
@@ -76,8 +83,13 @@ interface Classified {
   silent: boolean;
 }
 
-function classify(token: string, language: ResolvedLyricLanguage, cache: LyricCache): Classified {
-  const resolution = cache.resolve(token, { language });
+function classify(
+  token: string,
+  language: ResolvedLyricLanguage,
+  cache: LyricCache,
+  engine: EngineId,
+): Classified {
+  const resolution = cache.resolve(token, { language, engine });
   if (resolution.kind === 'silent' && resolution.reason === 'rest') {
     return { kind: 'rest', resolution, silent: true };
   }
@@ -100,7 +112,8 @@ export function convertUst(
 ): { project: Project; report: ImportReport } {
   const now = options.now ?? new Date();
   const fileName = options.fileName ?? 'import.ust';
-  const detectedLanguage = detectLyricLanguage(parsed);
+  const engine = options.engine ?? DEFAULT_ENGINE;
+  const detectedLanguage = detectLyricLanguage(parsed, engine);
   const resolvedLanguage: ResolvedLyricLanguage =
     options.lyricLanguage === 'auto' ? detectedLanguage : options.lyricLanguage;
 
@@ -144,7 +157,7 @@ export function convertUst(
     if (parts.length > 1) vcvPrefixesStripped += parts.length - 1;
     const token = parts.length > 0 ? (parts[parts.length - 1] as string) : '';
 
-    const classified = classify(token, resolvedLanguage, cache);
+    const classified = classify(token, resolvedLanguage, cache, engine);
     const resolution = classified.resolution;
     for (const warning of resolution.warnings) {
       if (warning.code === 'LYRIC_AMBIGUOUS') ambiguousLyrics += 1;
@@ -309,7 +322,7 @@ export function convertUst(
   const projectTitle = buildTitle(parsed.settings.projectName, fileName);
   const project: Project = {
     format: 'bbsong',
-    version: 1,
+    version: PROJECT_VERSION,
     title: projectTitle,
     voicebank: options.voicebank,
     ppq: 480,
@@ -321,6 +334,7 @@ export function convertUst(
     ),
     notes: trimmed.notes,
     settings: {
+      engine,
       sampleRate: 44100,
       normalize: true,
       masterGain: 1,

@@ -9,7 +9,7 @@ function renderDialog(bytes: Uint8Array, fileName = 'demo.ust', onConfirm = vi.f
     <UstImportDialog
       fileName={fileName}
       bytes={bytes}
-      voicebank="bibi"
+      voicebank="reso"
       onCancel={onCancel}
       onConfirm={onConfirm}
     />,

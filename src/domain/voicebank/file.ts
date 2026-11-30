@@ -10,7 +10,7 @@ export function serializeVoicebank(record: Voicebank): string {
     version: 1,
     barcode: record.barcode,
     name: record.name,
-    engine: { name: 'beepblips', version: record.engine.version },
+    engine: { name: record.engine.name, version: record.engine.version },
     voice: record.voice,
   };
   if (record.description !== undefined) payload.description = record.description;

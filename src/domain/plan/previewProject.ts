@@ -12,14 +12,15 @@ export function buildNotePreviewProject(project: Project, noteId: string): Proje
   if (!target) return null;
 
   const language = project.settings.lyricLanguage;
-  const resolution = resolveLyric(target.lyric, { language });
+  const engine = project.settings.engine;
+  const resolution = resolveLyric(target.lyric, { language, engine });
   const source: Note[] = [];
 
   if (isContinuation(resolution)) {
     for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
       const previous = project.notes[cursor];
       if (!previous) continue;
-      const previousResolution = resolveLyric(previous.lyric, { language });
+      const previousResolution = resolveLyric(previous.lyric, { language, engine });
       if (previousResolution.kind === 'syllable') {
         source.push(previous);
         break;

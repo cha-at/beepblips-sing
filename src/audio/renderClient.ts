@@ -1,4 +1,4 @@
-import type { Voice } from '@monoiar/beepblips';
+import type { Voice } from '../engine/types';
 import type { Project } from '../domain/project/types';
 import type {
   RenderOptions,

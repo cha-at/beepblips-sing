@@ -24,7 +24,7 @@ function importFixture(
   overrides: Partial<Parameters<typeof importUstBytes>[1]> = {},
 ) {
   return importUstBytes(bytes, {
-    voicebank: 'bibi',
+    voicebank: 'reso',
     fileName: 'fixture.ust',
     now: NOW,
     ...overrides,
@@ -180,9 +180,10 @@ describe('UST → 工程转换', () => {
   it('工程元数据：标题、音色、拍号、设置与时间戳', () => {
     const { project } = importFixture(fixtureF1(), { fileName: '我的歌曲.ust' });
     expect(project.title).toBe('我的歌曲');
-    expect(project.voicebank).toBe('bibi');
+    expect(project.voicebank).toBe('reso');
     expect(project.timeSignature).toEqual({ numerator: 4, denominator: 4 });
     expect(project.settings).toEqual({
+      engine: 'beepblips-ext',
       sampleRate: 44100,
       normalize: true,
       masterGain: 1,
@@ -209,7 +210,7 @@ describe('UST → 工程转换', () => {
           '[#TRACKEND]',
         ].join('\r\n'),
       ),
-      { voicebank: 'bibi', fileName: 'file.ust', now: NOW },
+      { voicebank: 'reso', fileName: 'file.ust', now: NOW },
     );
     expect(named.project.title).toBe('名字');
   });

@@ -1,6 +1,7 @@
 import { PPQ, type LyricLanguage, type Project, type TimeSignature } from './types';
 import { MAX_TITLE_CODE_POINTS, SOFT_DURATION_SECONDS, HARD_DURATION_SECONDS } from './validate';
 import { secondsAtTick } from '../time/tempoMap';
+import { isEngineId, type EngineId } from '../../engine/types';
 
 export const MIN_BPM = 20;
 export const MAX_BPM = 400;
@@ -96,6 +97,13 @@ export function withLyricLanguage(project: Project, lyricLanguage: LyricLanguage
     '歌词语言只能是 auto/ja/zh',
   );
   return { ...project, settings: { ...project.settings, lyricLanguage } };
+}
+
+/** 切换合成引擎；不删除任何 ext 专有数据（曲线/滑入会保留，切回后恢复）。 */
+export function withEngine(project: Project, engine: EngineId): Project {
+  assert(isEngineId(engine), '引擎只能是 beepblips-ext 或 beepblips');
+  if (project.settings.engine === engine) return project;
+  return { ...project, settings: { ...project.settings, engine } };
 }
 
 /** 工程时长（秒）与是否进入软警告区间。 */
