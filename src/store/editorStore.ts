@@ -309,7 +309,8 @@ export class EditorStore {
     }
     this.patch({
       selection: filtered,
-      curveMode: filtered.length === 1 ? this.state.curveMode : false,
+      // 多选时保留曲线模式（只读查看），清空选择才关闭。
+      curveMode: filtered.length > 0 ? this.state.curveMode : false,
     });
   }
 
@@ -323,11 +324,11 @@ export class EditorStore {
     const filtered = this.state.selection.filter((id) => existing.has(id));
     if (
       filtered.length !== this.state.selection.length ||
-      (filtered.length !== 1 && this.state.curveMode)
+      (filtered.length === 0 && this.state.curveMode)
     ) {
       this.patch({
         selection: filtered,
-        curveMode: filtered.length === 1 ? this.state.curveMode : false,
+        curveMode: filtered.length > 0 ? this.state.curveMode : false,
       });
     }
   }

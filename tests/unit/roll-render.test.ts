@@ -351,6 +351,75 @@ describe('卷帘渲染', () => {
     expect(handles).toHaveLength(3);
   });
 
+  it('多选查看模式只画曲线折线，不画参考带与控制点', () => {
+    const calls: Call[] = [];
+    const project = makeProject({
+      notes: [
+        makeNote({
+          id: 'a',
+          midi: 60,
+          pitchCurve: [
+            [0, 0],
+            [0.5, 2],
+            [1, 0],
+          ],
+        }),
+        makeNote({
+          id: 'b',
+          start: 480,
+          midi: 62,
+          pitchCurve: [
+            [0, 0],
+            [1, 1],
+          ],
+        }),
+      ],
+    });
+    drawRoll({
+      ctx: fakeCtx(calls),
+      width: 800,
+      height: 360,
+      dpr: 1,
+      viewport,
+      project,
+      selection: new Set(['a', 'b']),
+      curveViewNoteIds: new Set(['a', 'b']),
+    });
+
+    // 两个音符的折线都画出来了
+    expect(calls.filter((call) => call.op === 'moveTo').length).toBeGreaterThanOrEqual(2);
+    expect(calls.filter((call) => call.op === 'lineTo').length).toBeGreaterThanOrEqual(3);
+    // 查看模式没有控制点方块
+    const handles = calls.filter(
+      (call) => call.op === 'fillRect' && call.args[2] === 6 && call.args[3] === 6,
+    );
+    expect(handles).toHaveLength(0);
+    // 查看模式不画 ±24 半音参考带（编辑模式的参考带高约 864px，远高于画布）
+    expect(countGuideBands(calls)).toBe(0);
+    // 没有曲线的音符不会被画成虚线
+    expect(calls.filter((call) => call.op === 'setLineDash')).toHaveLength(0);
+
+    // 对照：同样是多选，但有一个可编辑目标时才会出现参考带与控制点
+    const editCalls: Call[] = [];
+    drawRoll({
+      ctx: fakeCtx(editCalls),
+      width: 800,
+      height: 360,
+      dpr: 1,
+      viewport,
+      project,
+      selection: new Set(['a', 'b']),
+      curveEditNoteId: 'a',
+      curveViewNoteIds: new Set(['a', 'b']),
+    });
+    expect(countGuideBands(editCalls)).toBe(1);
+    expect(
+      editCalls.filter(
+        (call) => call.op === 'fillRect' && call.args[2] === 6 && call.args[3] === 6,
+      ),
+    ).toHaveLength(3);
+  });
+
   it('曲线编辑模式关闭时不绘制曲线', () => {
     const calls: Call[] = [];
     drawRoll({
@@ -376,6 +445,13 @@ describe('卷帘渲染', () => {
     expect(calls.filter((call) => call.op === 'stroke')).toHaveLength(0);
   });
 });
+
+/** ±24 半音参考带是唯一高度超过画布的填充矩形（约 864px）。 */
+function countGuideBands(calls: readonly Call[]): number {
+  return calls.filter(
+    (call) => call.op === 'fillRect' && typeof call.args[3] === 'number' && call.args[3] > 500,
+  ).length;
+}
 
 function makeProjectNote(overrides: Parameters<typeof sequenceNotes>[0][number]) {
   return sequenceNotes([overrides])[0]!;

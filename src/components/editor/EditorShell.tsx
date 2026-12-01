@@ -244,12 +244,15 @@ export function EditorShell({ session: injected, autoRestore = true }: EditorShe
   };
   const project = state.project;
   const engine = getEngine(project.settings.engine);
-  const curveAvailable = engine.capabilities.pitchCurve && state.selection.length === 1;
+  const curveAvailable = engine.capabilities.pitchCurve && state.selection.length > 0;
   const curveDisabledReason = !engine.capabilities.pitchCurve
     ? strings.transport.curveUnavailableClassic
-    : state.selection.length !== 1
+    : state.selection.length === 0
       ? strings.transport.curveUnavailableSelection
       : undefined;
+  /** 多选时只能查看曲线，单选时才可拖动控制点。 */
+  const curveHint =
+    state.selection.length > 1 ? strings.transport.curveHintView : strings.transport.curveHint;
 
   useEffect(() => {
     if (state.curveMode && !curveAvailable) {
@@ -647,6 +650,7 @@ export function EditorShell({ session: injected, autoRestore = true }: EditorShe
           curveMode={state.curveMode}
           curveAvailable={curveAvailable}
           curveDisabledReason={curveDisabledReason}
+          curveHint={curveHint}
           onToggleCurveMode={() =>
             editorStore.dispatch({ type: 'setCurveMode', enabled: !state.curveMode })
           }

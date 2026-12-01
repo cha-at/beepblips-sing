@@ -80,6 +80,7 @@ describe.skipIf(!hasAllRealUsts())('UST 真实夹具 golden', () => {
         fileName: name,
         now: NOW,
       });
+      const lastNote = project.notes.at(-1);
       return {
         name,
         tempo: report.globalTempo,
@@ -104,7 +105,17 @@ describe.skipIf(!hasAllRealUsts())('UST 真实夹具 golden', () => {
           midi: note.midi,
           lyric: note.lyric,
         })),
-        lastNote: project.notes.at(-1),
+        // 只固定结构字段：音高曲线内容随导入实现变化，不进入 golden 摘要。
+        lastNote: lastNote
+          ? {
+              id: lastNote.id,
+              length: lastNote.length,
+              lyric: lastNote.lyric,
+              midi: lastNote.midi,
+              start: lastNote.start,
+              velocity: lastNote.velocity,
+            }
+          : null,
         endTick: project.endTick,
       };
     });

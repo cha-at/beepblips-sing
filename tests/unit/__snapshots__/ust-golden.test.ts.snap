@@ -36,10 +36,6 @@ exports[`UST 真实夹具 golden > golden 快照：三份真实夹具的报告�
     "ignored": {
       "Flags": 3,
       "Modulation": 3,
-      "PBM": 4,
-      "PBS": 4,
-      "PBW": 4,
-      "PBY": 4,
       "PreUtterance": 4,
       "Velocity": 3,
     },
@@ -115,10 +111,6 @@ exports[`UST 真实夹具 golden > golden 快照：三份真实夹具的报告�
     "ignored": {
       "Flags": 324,
       "Modulation": 324,
-      "PBM": 325,
-      "PBS": 325,
-      "PBW": 325,
-      "PBY": 325,
       "PreUtterance": 344,
       "VBR": 325,
       "Velocity": 324,
@@ -196,10 +188,6 @@ exports[`UST 真实夹具 golden > golden 快照：三份真实夹具的报告�
     "ignored": {
       "Flags": 210,
       "Modulation": 210,
-      "PBM": 210,
-      "PBS": 210,
-      "PBW": 210,
-      "PBY": 210,
       "PreUtterance": 247,
       "Velocity": 210,
     },

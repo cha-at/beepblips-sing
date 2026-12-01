@@ -80,8 +80,8 @@ describe('UST 导入对话框', () => {
     expect(onCancel).toHaveBeenCalledTimes(2);
   });
 
-  it('未知段/未知键等统计出现在报告中', () => {
-    const { scope } = renderDialog(
+  it('未知段/未知键与音高曲线统计出现在报告中', () => {
+    const { scope, stat } = renderDialog(
       new TextEncoder().encode(
         [
           '[#SETTING]',
@@ -93,12 +93,17 @@ describe('UST 导入对话框', () => {
           'Length=480',
           'Lyric=か',
           'NoteNum=60',
-          'PBS=1',
+          'PBS=0;10',
+          'PBW=240,240',
+          'PBY=-20,0',
           '[#TRACKEND]',
         ].join('\r\n'),
       ),
     );
-    expect(scope.getByText(/PBS×1/)).toBeTruthy();
+    expect(stat('音高曲线')).toBe('1');
+    expect(stat('曲线简化（>32 点）')).toBe('0');
+    expect(stat('曲线越界钳制')).toBe('0');
+    expect(stat('音高未导入')).toBe('0');
     expect(scope.getAllByText(/未知段落/).length).toBeGreaterThan(0);
   });
 });

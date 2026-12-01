@@ -10,6 +10,7 @@ import {
   removeCurvePoint,
   roundTo,
   sampleCurve,
+  simplifyCurve,
   validateCurve,
   type CurvePoint,
 } from '../../src/domain/pitch/curve';
@@ -163,6 +164,37 @@ describe('音高曲线模型', () => {
       [0.5, -12],
       [1, -15],
     ]);
+  });
+
+  it('简化曲线：未超上限保持引用，超限压缩且保留端点', () => {
+    const small: CurvePoint[] = [
+      [0, 0],
+      [0.5, 2],
+      [1, 0],
+    ];
+    expect(simplifyCurve(small)).toBe(small);
+    expect(simplifyCurve(small, 2)).toEqual([
+      [0, 0],
+      [1, 0],
+    ]);
+
+    const dense: CurvePoint[] = Array.from({ length: 96 }, (_, index) => [
+      index / 95,
+      roundTo(Math.sin(index / 8) * 12, 2),
+    ]);
+    const simplified = simplifyCurve(dense);
+    expect(simplified.length).toBeLessThanOrEqual(MAX_CURVE_POINTS);
+    expect(simplified.length).toBeGreaterThanOrEqual(2);
+    expect(simplified[0]).toEqual(dense[0]);
+    expect(simplified[simplified.length - 1]).toEqual(dense[dense.length - 1]);
+    for (let index = 1; index < simplified.length; index += 1) {
+      expect(simplified[index]![0]).toBeGreaterThan(simplified[index - 1]![0]);
+    }
+    let maxError = 0;
+    for (const [progress, semitones] of dense) {
+      maxError = Math.max(maxError, Math.abs(sampleCurve(simplified, progress) - semitones));
+    }
+    expect(maxError).toBeLessThan(1);
   });
 
   it('曲线深度相等比较', () => {

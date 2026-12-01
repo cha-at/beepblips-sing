@@ -4,6 +4,8 @@ import { decodeUst } from '../../src/domain/ust/decode';
 import { importUstBytes } from '../../src/domain/ust/importUst';
 import { parseUst } from '../../src/domain/ust/parse';
 import {
+  buildUstText,
+  encodeUtf8,
   fixtureF1,
   fixtureF2,
   fixtureF3,
@@ -13,6 +15,9 @@ import {
   fixtureF7,
   fixtureF9NoNotes,
   fixtureF9NoSections,
+  fixtureF14PitchMode2,
+  fixtureF15PitchMode1,
+  fixtureF16PitchFallback,
   fixtureTooLong,
   fixtureTooManyNotes,
 } from '../fixtures/ust';
@@ -145,6 +150,148 @@ describe('UST → 工程转换', () => {
         'UST_TOO_LONG',
       );
     }
+  });
+
+  it('F14：Mode 2 音高写入 pitchCurve 并统计', () => {
+    const { project, report } = importFixture(fixtureF14PitchMode2());
+    expect(project.notes[0]?.pitchCurve).toEqual([
+      [0, 1],
+      [0.48, -2],
+      [0.96, 0],
+      [1, 0],
+    ]);
+    expect(project.notes[1]?.pitchCurve).toBeUndefined();
+    expect(report.stats.pitchCurves).toBe(1);
+    expect(report.stats.pitchMode2).toBe(1);
+    expect(report.stats.pitchMode1).toBe(0);
+    expect(report.stats.pitchSkipped).toBe(0);
+    expect(report.errors).toEqual([]);
+    // 相同输入产生相同工程
+    expect(importFixture(fixtureF14PitchMode2()).project).toEqual(project);
+  });
+
+  it('F15：Mode 1（PitchBend/PBStart）音分换算为半音', () => {
+    const { project, report } = importFixture(fixtureF15PitchMode1());
+    expect(project.notes[0]?.pitchCurve).toEqual([
+      [0, 0],
+      [0.01, -1],
+      [0.021, -2],
+      [0.031, 0],
+      [1, 0],
+    ]);
+    expect(report.stats.pitchMode1).toBe(1);
+    expect(report.stats.pitchMode2).toBe(0);
+  });
+
+  it('F16：Mode 2 跨度异常时回退 Mode 1', () => {
+    const { project, report } = importFixture(fixtureF16PitchFallback());
+    expect(report.stats.pitchMode1).toBe(1);
+    expect(project.notes[0]?.pitchCurve).toEqual([
+      [0, 0],
+      [0.021, -1],
+      [0.042, -2],
+      [0.063, 0],
+      [1, 0],
+    ]);
+  });
+
+  it('- 合并段：曲线按最终时值重算，自身音高不导入', () => {
+    const bytes = encodeUtf8(
+      buildUstText({
+        tempo: 120,
+        notes: [
+          {
+            length: 240,
+            lyric: 'か',
+            extra: { PBS: '0;10', PBW: '104.16666666666667,104.16666666666667', PBY: '-20,0' },
+          },
+          { length: 240, lyric: '-' },
+        ],
+      }),
+    );
+    const { project, report } = importFixture(bytes);
+    expect(project.notes).toHaveLength(1);
+    expect(report.mergedNotes).toBe(1);
+    expect(project.notes[0]?.length).toBe(480);
+    expect(project.notes[0]?.pitchCurve).toEqual([
+      [0, 1],
+      [0.208, -2],
+      [0.417, 0],
+      [1, 0],
+    ]);
+  });
+
+  it('静音音符（单独促音 / Intensity=0）不写曲线', () => {
+    const sokuon = importFixture(
+      encodeUtf8(
+        buildUstText({
+          tempo: 120,
+          notes: [
+            {
+              length: 480,
+              lyric: 'っ',
+              extra: { PBS: '0;10', PBW: '240,240', PBY: '-20,0' },
+            },
+            { length: 480, lyric: 'か', noteNum: 62 },
+          ],
+        }),
+      ),
+    );
+    expect(sokuon.project.notes[0]?.pitchCurve).toBeUndefined();
+    expect(sokuon.report.stats.pitchCurves).toBe(0);
+    expect(sokuon.report.stats.pitchSkipped).toBe(0);
+
+    const silent = importFixture(
+      encodeUtf8(
+        buildUstText({
+          tempo: 120,
+          notes: [
+            {
+              length: 480,
+              lyric: 'か',
+              intensity: 0,
+              extra: { PBS: '0;10', PBW: '240,240', PBY: '-20,0' },
+            },
+          ],
+        }),
+      ),
+    );
+    expect(silent.project.notes[0]?.velocity).toBe(0);
+    expect(silent.project.notes[0]?.pitchCurve).toBeUndefined();
+  });
+
+  it('音高超出 ±24 半音时钳制并给出聚合警告', () => {
+    const { project, report } = importFixture(
+      encodeUtf8(
+        buildUstText({
+          tempo: 120,
+          notes: [{ length: 480, lyric: 'か', extra: { PitchBend: '3000,-3000', PBStart: '0' } }],
+        }),
+      ),
+    );
+    expect(project.notes[0]?.pitchCurve?.[0]).toEqual([0, 24]);
+    expect(project.notes[0]?.pitchCurve?.[1]).toEqual([0.01, -24]);
+    expect(report.stats.pitchClamped).toBe(1);
+    expect(report.warnings.map((warning) => warning.code)).toContain('UST_PITCH_CLAMPED');
+  });
+
+  it('长音符的 5 tick 采样被简化到 32 点以内', () => {
+    const values = Array.from({ length: 240 }, (_, index) => Math.round(Math.sin(index / 6) * 300));
+    const { project, report } = importFixture(
+      encodeUtf8(
+        buildUstText({
+          tempo: 120,
+          notes: [
+            { length: 1200, lyric: 'か', extra: { PitchBend: values.join(','), PBStart: '0' } },
+          ],
+        }),
+      ),
+    );
+    const curve = project.notes[0]?.pitchCurve ?? [];
+    expect(curve.length).toBeGreaterThanOrEqual(2);
+    expect(curve.length).toBeLessThanOrEqual(32);
+    expect(report.stats.pitchSimplified).toBe(1);
+    expect(report.errors).toEqual([]);
   });
 
   it('语言覆盖：强制 zh 后罗马音变成未支持', () => {

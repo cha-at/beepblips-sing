@@ -72,10 +72,57 @@ describe('UST 解析', () => {
     expect(codes(parsed)).toContain('UST_NO_TRACKEND');
   });
 
-  it('忽略但统计表情字段', () => {
+  it('表情字段仍然忽略并统计，音高字段改为导入', () => {
     const parsed = parseUst(new TextDecoder().decode(fixtureF10()));
-    expect(parsed.ignoredFields.PBS).toBe(1);
+    expect(parsed.ignoredFields.VBR).toBe(1);
+    expect(parsed.ignoredFields.PBS).toBeUndefined();
     expect(codes(parsed)).toContain('UST_IGNORED_FIELD');
+  });
+
+  it('音高键被消费：不再计入未知键或忽略字段', () => {
+    const text = [
+      '[#SETTING]',
+      'Tempo=120',
+      '[#0000]',
+      'Length=480',
+      'Lyric=か',
+      'NoteNum=60',
+      'PBType=5',
+      'PitchBend=0,-100,0',
+      'PBStart=0',
+      'PBS=0',
+      'PBW=240',
+      'PBY=-10,',
+      'PBM=',
+      '[#TRACKEND]',
+    ].join('\r\n');
+    const parsed = parseUst(text);
+    expect(parsed.unknownKeys).toEqual({});
+    expect(parsed.ignoredFields).toEqual({});
+    expect(parsed.notes[0]?.pitch?.mode1).toHaveLength(3);
+    expect(parsed.notes[0]?.pitch?.mode2).toHaveLength(2);
+  });
+
+  it('局部 Tempo 参与音高毫秒换算', () => {
+    const text = buildUstText({
+      tempo: 120,
+      notes: [
+        {
+          length: 480,
+          lyric: 'か',
+          tempo: 60,
+          extra: { PBS: '0', PBW: '500', PBY: '0' },
+        },
+      ],
+    });
+    const parsed = parseUst(text);
+    // 60 BPM 时 1 tick = 2.0833 ms，500 ms = 240 tick
+    expect(parsed.notes[0]?.pitch?.mode2[1]?.tick).toBeCloseTo(240, 6);
+  });
+
+  it('没有音高字段时 pitch 为 null', () => {
+    const parsed = parseUst(buildUstText({ tempo: 120, notes: [{ length: 480, lyric: 'か' }] }));
+    expect(parsed.notes[0]?.pitch).toBeNull();
   });
 
   it('非法 Length 跳过且不产生音符', () => {

@@ -198,6 +198,70 @@ export function curveToPlan(points: readonly CurvePoint[], baseSemitones: number
   ]);
 }
 
+/** 简化容差序列（半音），从细到粗逐次尝试。 */
+const SIMPLIFY_TOLERANCES = [0.05, 0.1, 0.2, 0.4, 0.8, 1.6, 3.2, 6.4, 12.8] as const;
+
+/** 单次垂距 RDP：保留与折线垂距大于 tolerance 的点，端点始终保留。 */
+function simplifyPass(points: readonly CurvePoint[], tolerance: number): CurvePoint[] {
+  const count = points.length;
+  if (count <= 2) return points as CurvePoint[];
+  const keep = new Array<boolean>(count).fill(false);
+  keep[0] = true;
+  keep[count - 1] = true;
+  const stack: Array<[number, number]> = [[0, count - 1]];
+  while (stack.length > 0) {
+    const range = stack.pop();
+    if (!range) break;
+    const [first, last] = range;
+    const left = points[first];
+    const right = points[last];
+    if (!left || !right) continue;
+    const span = right[0] - left[0];
+    let bestIndex = -1;
+    let bestDistance = tolerance;
+    for (let index = first + 1; index < last; index += 1) {
+      const point = points[index];
+      if (!point) continue;
+      const ratio = span > 0 ? (point[0] - left[0]) / span : 0;
+      const baseline = left[1] + (right[1] - left[1]) * ratio;
+      const distance = Math.abs(point[1] - baseline);
+      if (distance > bestDistance) {
+        bestDistance = distance;
+        bestIndex = index;
+      }
+    }
+    if (bestIndex >= 0) {
+      keep[bestIndex] = true;
+      stack.push([first, bestIndex], [bestIndex, last]);
+    }
+  }
+  return points.filter((_, index) => keep[index]);
+}
+
+/**
+ * 把曲线压缩到 maxPoints 以内（用于导入外部音高数据）。
+ * 输入应为已规范化的曲线（progress 0..1 严格升序）；未超过上限时返回同一引用。
+ * 端点保留；先按 0.05–12.8 半音的容差做垂距简化，极端数据退化为按索引均匀取样。
+ */
+export function simplifyCurve(
+  points: readonly CurvePoint[],
+  maxPoints: number = MAX_CURVE_POINTS,
+): CurvePoint[] {
+  const limit = Math.max(MIN_CURVE_POINTS, Math.floor(maxPoints));
+  if (points.length <= limit) return points as CurvePoint[];
+  for (const tolerance of SIMPLIFY_TOLERANCES) {
+    const simplified = simplifyPass(points, tolerance);
+    if (simplified.length <= limit) return simplified;
+  }
+  const sampled: CurvePoint[] = [];
+  for (let index = 0; index < limit; index += 1) {
+    const position = Math.round((index * (points.length - 1)) / (limit - 1));
+    const point = points[position];
+    if (point) sampled.push(point);
+  }
+  return sampled;
+}
+
 export function curvePointsEqual(
   a: readonly CurvePoint[] | undefined,
   b: readonly CurvePoint[] | undefined,

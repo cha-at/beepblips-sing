@@ -30,6 +30,8 @@ export interface TransportProps {
   curveAvailable?: boolean;
   /** 不可用原因（用于 title/aria）。 */
   curveDisabledReason?: string;
+  /** 可用时的提示（多选只读查看与单选编辑的提示不同）。 */
+  curveHint?: string;
   onToggleCurveMode?: () => void;
 }
 
@@ -60,6 +62,7 @@ export function Transport({
   curveMode = false,
   curveAvailable = false,
   curveDisabledReason,
+  curveHint,
   onToggleCurveMode,
 }: TransportProps) {
   const snapId = useId();
@@ -133,7 +136,7 @@ export function Transport({
             aria-label={strings.transport.curveMode}
             title={
               curveAvailable
-                ? strings.transport.curveHint
+                ? (curveHint ?? strings.transport.curveHint)
                 : (curveDisabledReason ?? strings.transport.curveUnavailableSelection)
             }
           >

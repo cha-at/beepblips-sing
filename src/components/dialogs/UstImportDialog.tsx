@@ -218,6 +218,14 @@ export function UstImportDialog({
             <dd>{report.stats.sokuonNotes}</dd>
             <dt>{strings.importUst.statLongVowel}</dt>
             <dd>{report.stats.longVowelNotes}</dd>
+            <dt>{strings.importUst.statPitchCurves}</dt>
+            <dd>{report.stats.pitchCurves}</dd>
+            <dt>{strings.importUst.statPitchSimplified}</dt>
+            <dd>{report.stats.pitchSimplified}</dd>
+            <dt>{strings.importUst.statPitchClamped}</dt>
+            <dd>{report.stats.pitchClamped}</dd>
+            <dt>{strings.importUst.statPitchSkipped}</dt>
+            <dd>{report.stats.pitchSkipped}</dd>
           </dl>
 
           {Object.keys(report.stats.ignoredFields).length > 0 ? (

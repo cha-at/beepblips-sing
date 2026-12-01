@@ -61,7 +61,7 @@ export interface PianoRollProps {
   followPlayhead?: boolean;
   /** 每次自增表示请求“适应窗口”（与 lyricEditRequest 同一套计数器模式）。 */
   fitRequest?: number;
-  /** 音高曲线编辑模式（仅单选音符时生效）。 */
+  /** 音高曲线模式：单选时编辑，多选时只读查看选中音符的曲线。 */
   curveMode?: boolean;
 }
 
@@ -128,7 +128,19 @@ export function PianoRoll({
   const [drag, setDrag] = useState<DragState>(IDLE);
   const [editingId, setEditingId] = useState<string | null>(null);
   const dragRef = useRef<DragState>(IDLE);
-  const curveNoteId = curveMode && selection.length === 1 ? (selection[0] ?? null) : null;
+  const curveActive = curveMode && selection.length > 0;
+  /** 可编辑的音高曲线目标：只有恰好选中一个音符时存在。 */
+  const curveEditNoteId = curveActive && selection.length === 1 ? (selection[0] ?? null) : null;
+  /** 多选时只读查看的曲线（不画参考带与控制点）。 */
+  const curveViewNoteIds = useMemo<ReadonlySet<string>>(
+    () => new Set(curveActive && selection.length > 1 ? selection : []),
+    [curveActive, selection],
+  );
+  const curveAriaHint = curveEditNoteId
+    ? strings.roll.curveHint
+    : curveActive
+      ? strings.roll.curveViewHint
+      : '';
   const apply = useCallback(
     (actions: RollAction[]) => {
       if (actions.length > 0) onActions?.(actions);
@@ -211,7 +223,8 @@ export function PianoRoll({
       marquee: marqueeRect(drag, effectiveViewport),
       loop,
       loopEnabled,
-      curveEditNoteId: curveNoteId,
+      curveEditNoteId,
+      curveViewNoteIds,
       ppq: PPQ,
     });
   }, [
@@ -227,7 +240,8 @@ export function PianoRoll({
     drag,
     loop,
     loopEnabled,
-    curveNoteId,
+    curveEditNoteId,
+    curveViewNoteIds,
   ]);
 
   // 标尺
@@ -401,7 +415,8 @@ export function PianoRoll({
     viewport: effectiveViewport,
     selection,
     snap,
-    curveMode: curveNoteId !== null,
+    // 曲线编辑交互只在单选时启用；多选时保持普通的音符选择/拖动。
+    curveMode: curveEditNoteId !== null,
   });
 
   const toInput = (event: React.PointerEvent<HTMLCanvasElement>): PointerInput => {
@@ -423,8 +438,8 @@ export function PianoRoll({
       return;
     }
     const input = toInput(event);
-    if (curveNoteId) {
-      const curveNote = project.notes.find((note) => note.id === curveNoteId);
+    if (curveEditNoteId) {
+      const curveNote = project.notes.find((note) => note.id === curveEditNoteId);
       if (curveNote && hitCurvePoint(input, curveNote, effectiveViewport, PPQ) !== null) {
         canvas.style.cursor = 'ns-resize';
         return;
@@ -634,7 +649,7 @@ export function PianoRoll({
         onPointerCancel={cancelDrag}
         onDoubleClick={handleDoubleClick}
         role="img"
-        aria-label={`${strings.roll.label}：${project.notes.length} 个音符，当前可见 ${visibleCount} 个。${strings.roll.hint}${curveNoteId ? ` ${strings.roll.curveHint}` : ''}`}
+        aria-label={`${strings.roll.label}：${project.notes.length} 个音符，当前可见 ${visibleCount} 个。${strings.roll.hint}${curveAriaHint ? ` ${curveAriaHint}` : ''}`}
         data-testid="piano-roll-canvas"
       />
       <ScrollBar

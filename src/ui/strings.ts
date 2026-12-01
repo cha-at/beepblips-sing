@@ -99,8 +99,9 @@ export const strings = {
     zoomReadout: '缩放比例（相对默认）',
     curveMode: '音高曲线',
     curveHint: '音高曲线编辑：拖动控制点，双击参考带加点，双击控制点删点',
+    curveHintView: '音高曲线查看：多选时只显示曲线；单选后可拖动控制点',
     curveUnavailableClassic: '当前引擎不支持音高曲线',
-    curveUnavailableSelection: '请先选中一个音符',
+    curveUnavailableSelection: '请先选中音符',
   },
   exportWav: {
     title: '导出 WAV',
@@ -124,6 +125,7 @@ export const strings = {
     label: '钢琴卷帘',
     hint: '滚轮滚动 · Shift+滚轮横向 · Ctrl+滚轮缩放 · 中键拖拽平移 · 双击空白添加音符 · Enter 编辑歌词',
     curveHint: '音高曲线编辑中：拖动控制点，双击参考带加点，双击控制点删点。',
+    curveViewHint: '音高曲线查看中：多选时只显示选中音符的曲线；单选后可拖动控制点。',
     scrollHorizontal: '水平滚动',
     scrollVertical: '垂直滚动',
     velocityLaneLabel: '力度条：{count} 个音符，拖动改变力度',
@@ -154,7 +156,8 @@ export const strings = {
     source: '读音来源',
     coda: '鼻音收尾',
     tone: '声调',
-    multiple: '已选中多个音符。检查器一次只编辑一个音符；可先单击其中一个，或用批量填词。',
+    multiple:
+      '已选中多个音符。检查器一次只编辑一个音符；可先单击其中一个，或用批量填词。多选时可在卷帘开启“音高曲线”查看选中音符的曲线，单选后可编辑。',
     invalid: '数值超出允许范围',
     yes: '是',
     no: '否',
@@ -241,6 +244,10 @@ export const strings = {
     statEmpty: '空歌词',
     statSokuon: '单独促音',
     statLongVowel: '单独长音',
+    statPitchCurves: '音高曲线',
+    statPitchSimplified: '曲线简化（>32 点）',
+    statPitchClamped: '曲线越界钳制',
+    statPitchSkipped: '音高未导入',
     unsupportedTitle: '未支持歌词明细（前 20 条）',
     warningsTitle: '警告',
     errorsTitle: '错误（无法导入）',
@@ -334,8 +341,7 @@ export const strings = {
     restoreEntry: '恢复上一个工程…',
     restoreEmpty: '没有可恢复的备份。',
     restoreDone: '已恢复上一个工程',
-    engineDefaulted:
-      '旧工程已按默认引擎 beepblips-ext 打开；可在工程设置切换回经典 beepblips。',
+    engineDefaulted: '旧工程已按默认引擎 beepblips-ext 打开；可在工程设置切换回经典 beepblips。',
     openFile: '打开 .bbsong',
     corruptAutosave: '自动保存的工程已损坏；可导出原始数据或开始新工程。',
     backupFailed: '导入成功，但当前工程备份失败；建议立即导出 .bbsong。',
@@ -363,7 +369,7 @@ export const strings = {
       '官方支持：平假名/片假名、中文拼音、日文罗马音。英文与汉字会回退到引擎默认读音并标记为问题音符（汉字元音不可控）。一个工程使用一种歌词语言，可在工程设置里切换 auto/ja/zh。',
     engineTitle: '引擎与音高曲线',
     engineBody:
-      '默认引擎 beepblips-ext，提供日语辅音音素与可唱音高；可在工程设置切到经典 beepblips 引擎。选中单个音符后，点运输条的“音高曲线”，在卷帘里拖动控制点、双击参考带加点；也可在检查器表格精确编辑、设置滑入或试听。classic 下曲线/滑入保留但不生效。',
+      '默认引擎 beepblips-ext，提供日语辅音音素与可唱音高；可在工程设置切到经典 beepblips 引擎。选中音符后点运输条的“音高曲线”：单选时可在卷帘拖动控制点、双击参考带加点，也可在检查器表格精确编辑、设置滑入或试听；多选时只读显示选中音符的曲线。classic 下曲线/滑入保留但不生效。',
     privacyTitle: '隐私',
     privacyBody:
       '无后端、无账号、无遥测；工程与音色只保存在本机 IndexedDB 或你导出的文件里；应用加载完成后不会发起运行时网络请求；歌词不会被上传或写入日志。',

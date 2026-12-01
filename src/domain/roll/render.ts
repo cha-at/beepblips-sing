@@ -82,8 +82,10 @@ export interface RollRenderInput {
   /** 循环区间；开启循环时区间外压暗。 */
   loop?: { startTick: number; endTick: number } | null;
   loopEnabled?: boolean;
-  /** 正在编辑音高曲线的音符 id（null 表示不显示曲线）。 */
+  /** 正在编辑音高曲线的音符 id（画参考带 + 曲线 + 控制点）。 */
   curveEditNoteId?: string | null;
+  /** 只读查看音高曲线的音符 id（多选查看时只画折线）。 */
+  curveViewNoteIds?: ReadonlySet<string>;
   theme?: RollTheme;
   ppq?: number;
 }
@@ -201,7 +203,16 @@ export function drawRoll(input: RollRenderInput): RollDrawStats {
     notesDrawn += 1;
   }
 
-  // 音高曲线（只画当前正在编辑的音符）
+  // 音高曲线：多选查看时只画折线；正在编辑的音符额外画参考带与控制点。
+  const curveViewIds = input.curveViewNoteIds;
+  if (curveViewIds && curveViewIds.size > 0) {
+    for (const note of visibleNotes) {
+      if (note.id === input.curveEditNoteId) continue;
+      if (!curveViewIds.has(note.id)) continue;
+      if (!note.pitchCurve || note.pitchCurve.length === 0) continue;
+      drawPitchCurve(ctx, note, viewport, theme, ppq, { guide: false, handles: false });
+    }
+  }
   if (input.curveEditNoteId) {
     const curveNote = visibleNotes.find((note) => note.id === input.curveEditNoteId);
     if (curveNote) drawPitchCurve(ctx, curveNote, viewport, theme, ppq);
@@ -257,8 +268,15 @@ export function drawRoll(input: RollRenderInput): RollDrawStats {
   return { notesDrawn, rowsDrawn, playheadDrawn, loopDrawn };
 }
 
+export interface PitchCurveDrawOptions {
+  /** 画 ±24 半音参考带（编辑模式用）。 */
+  guide?: boolean;
+  /** 画方形控制点（编辑模式用）。 */
+  handles?: boolean;
+}
+
 /**
- * 绘制单个音符的音高曲线：±24 半音参考带 + 折线 + 方形控制点。
+ * 绘制单个音符的音高曲线：可选 ±24 半音参考带 + 折线 + 方形控制点。
  * 没有曲线时画一条虚线平直参考线（不写入工程）。
  */
 export function drawPitchCurve(
@@ -267,13 +285,18 @@ export function drawPitchCurve(
   viewport: RollViewport,
   theme: RollTheme = DEFAULT_ROLL_THEME,
   ppq: number = PPQ,
+  options: PitchCurveDrawOptions = {},
 ): void {
   const rect = noteRect(note, viewport, ppq);
+  const showGuide = options.guide ?? true;
+  const showHandles = options.handles ?? true;
 
-  const guideTop = midiToY(note.midi + MAX_CURVE_SEMITONES, viewport);
-  const guideBottom = midiToY(note.midi - MAX_CURVE_SEMITONES, viewport) + viewport.rowHeight;
-  ctx.fillStyle = theme.curveGuide;
-  ctx.fillRect(rect.x, guideTop, rect.width, guideBottom - guideTop);
+  if (showGuide) {
+    const guideTop = midiToY(note.midi + MAX_CURVE_SEMITONES, viewport);
+    const guideBottom = midiToY(note.midi - MAX_CURVE_SEMITONES, viewport) + viewport.rowHeight;
+    ctx.fillStyle = theme.curveGuide;
+    ctx.fillRect(rect.x, guideTop, rect.width, guideBottom - guideTop);
+  }
 
   const hasCurve = note.pitchCurve !== undefined && note.pitchCurve.length > 0;
   const points = curvePointsForNote(note);
@@ -293,14 +316,16 @@ export function drawPitchCurve(
   ctx.stroke();
   if (!hasCurve) ctx.setLineDash?.([]);
 
-  for (const point of points) {
-    const x = rect.x + point[0] * rect.width;
-    const y = midiToY(note.midi + point[1], viewport) + viewport.rowHeight / 2;
-    ctx.fillStyle = theme.curveHandle;
-    ctx.fillRect(x - 3, y - 3, 6, 6);
-    ctx.strokeStyle = theme.background;
-    ctx.lineWidth = 1;
-    if (typeof ctx.strokeRect === 'function') ctx.strokeRect(x - 3, y - 3, 6, 6);
+  if (showHandles) {
+    for (const point of points) {
+      const x = rect.x + point[0] * rect.width;
+      const y = midiToY(note.midi + point[1], viewport) + viewport.rowHeight / 2;
+      ctx.fillStyle = theme.curveHandle;
+      ctx.fillRect(x - 3, y - 3, 6, 6);
+      ctx.strokeStyle = theme.background;
+      ctx.lineWidth = 1;
+      if (typeof ctx.strokeRect === 'function') ctx.strokeRect(x - 3, y - 3, 6, 6);
+    }
   }
 }
 

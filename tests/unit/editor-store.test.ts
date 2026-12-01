@@ -162,14 +162,20 @@ describe('Store 与撤销', () => {
     expect(store.getState().selection).toEqual([]);
   });
 
-  it('曲线模式：单选时开启，多选/清空/替换工程时自动关闭，且不进历史', () => {
+  it('曲线模式：选择非空时保留（多选只读查看），清空/替换工程时自动关闭，且不进历史', () => {
     const store = storeWithNotes();
     store.dispatch({ type: 'setSelection', ids: ['a'] });
     store.dispatch({ type: 'setCurveMode', enabled: true });
     expect(store.getState().curveMode).toBe(true);
     expect(store.canUndo()).toBe(false);
 
+    // 多选仍保留曲线模式（查看），但不会编辑
     store.dispatch({ type: 'selectAll' });
+    expect(store.getState().selection).toEqual(['a', 'b']);
+    expect(store.getState().curveMode).toBe(true);
+
+    // 清空选择才关闭
+    store.dispatch({ type: 'clearSelection' });
     expect(store.getState().curveMode).toBe(false);
 
     store.dispatch({ type: 'setSelection', ids: ['a'] });

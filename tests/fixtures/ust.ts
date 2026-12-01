@@ -191,6 +191,64 @@ export function fixtureF7(): Uint8Array {
   return encodeUtf8(text);
 }
 
+/** F14：Mode 2 音高（PBS=位置;高度、PBW 毫秒间隔、PBY 10 音分高度），120 BPM。 */
+export function fixtureF14PitchMode2(): Uint8Array {
+  return encodeUtf8(
+    buildUstText({
+      tempo: 120,
+      notes: [
+        {
+          length: 480,
+          lyric: 'か',
+          noteNum: 60,
+          extra: { PBS: '0;10', PBW: '240,240', PBY: '-20,0' },
+        },
+        { length: 480, lyric: 'き', noteNum: 62 },
+      ],
+    }),
+  );
+}
+
+/** F15：Mode 1 音高（PitchBend 音分 + PBStart 毫秒，固定 5 tick 步进），120 BPM。 */
+export function fixtureF15PitchMode1(): Uint8Array {
+  return encodeUtf8(
+    buildUstText({
+      tempo: 120,
+      notes: [
+        {
+          length: 480,
+          lyric: 'か',
+          noteNum: 60,
+          extra: { PBType: '5', PitchBend: '0,-100,-200,0', PBStart: '0' },
+        },
+      ],
+    }),
+  );
+}
+
+/** F16：Mode 2 跨度约为音符时长 2 倍（坏数据）→ 回退 Mode 1。 */
+export function fixtureF16PitchFallback(): Uint8Array {
+  return encodeUtf8(
+    buildUstText({
+      tempo: 120,
+      notes: [
+        {
+          length: 240,
+          lyric: 'か',
+          noteNum: 60,
+          extra: {
+            PBS: '0',
+            PBW: '250,250',
+            PBY: '-50,0',
+            PitchBend: '0,-100,-200,0',
+            PBStart: '0',
+          },
+        },
+      ],
+    }),
+  );
+}
+
 /** F9：非 UST 文本 / 无音符。 */
 export function fixtureF9NoSections(): Uint8Array {
   return encodeUtf8('这不是 UST 文件，只是一段普通文本。\n');
@@ -213,6 +271,7 @@ export function fixtureF10(): Uint8Array {
     'length=480',
     'LYRIC=か',
     'notenum=60',
+    'VBR=50,222,70,50,50,28.9562454768105,0,0',
     'PBS=1,2',
     'UnknownKey=1',
     '; 这不是注释语义',

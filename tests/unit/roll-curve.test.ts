@@ -142,6 +142,19 @@ describe('卷帘音高曲线交互', () => {
     expect(result?.kind).toBe('edit-lyric');
   });
 
+  it('多选时曲线只读：双击不修改曲线，拖拽仍是普通音符交互', () => {
+    const second = makeNote({ id: 'b', start: 480, length: 480, midi: 62 });
+    const multi: InteractionEnv = { ...env, notes: [note, second], selection: ['a', 'b'] };
+
+    // 双击参考带不再加点，而是编辑歌词（普通交互）
+    const doubleClick = onDoubleClick(input(48, 441), multi);
+    expect(doubleClick?.kind).toBe('edit-lyric');
+
+    // 按在控制点上也不是曲线拖拽
+    const down = onPointerDown(input(1, 441), multi);
+    expect(down.state.kind).not.toBe('curve');
+  });
+
   it('取消拖拽产生 cancelTransaction', () => {
     const down = onPointerDown(input(1, 441), env);
     const move = onPointerMove(input(1, 423), env, down.state);

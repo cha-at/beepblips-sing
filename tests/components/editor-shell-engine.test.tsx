@@ -51,6 +51,48 @@ describe('编辑器：引擎与曲线模式联动', () => {
     ]);
   });
 
+  it('多选时可开启曲线模式只读查看；清空选择后关闭', async () => {
+    const project = makeProject({
+      notes: [
+        makeNote({
+          id: 'a',
+          midi: 60,
+          pitchCurve: [
+            [0, 0],
+            [1, 0],
+          ],
+        }),
+        makeNote({
+          id: 'b',
+          start: 480,
+          midi: 62,
+          pitchCurve: [
+            [0, 0],
+            [1, 1],
+          ],
+        }),
+      ],
+    });
+    const session = new AppSession({ persistence: null, project });
+    render(<EditorShell session={session} autoRestore={false} />);
+
+    act(() => session.store.dispatch({ type: 'selectAll' }));
+    const button = screen.getByRole('button', { name: '音高曲线' });
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    expect(session.store.getState().curveMode).toBe(true);
+    expect(screen.getByTestId('piano-roll-canvas').getAttribute('aria-label')).toContain(
+      '音高曲线查看中',
+    );
+
+    act(() => session.store.dispatch({ type: 'clearSelection' }));
+    await waitFor(() => expect(session.store.getState().curveMode).toBe(false));
+    expect(screen.getByRole('button', { name: '音高曲线' })).toBeDisabled();
+    expect(screen.getByTestId('piano-roll-canvas').getAttribute('aria-label')).not.toContain(
+      '音高曲线',
+    );
+  });
+
   it('状态栏显示默认引擎 beepblips-ext', () => {
     setup();
     expect(screen.getByTestId('statusbar-engine').textContent).toContain('beepblips-ext');

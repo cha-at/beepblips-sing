@@ -3,11 +3,13 @@ import { LyricCache } from '../lyrics/cache';
 import { containsKana, isPinyinToken } from '../lyrics/resolver';
 import { isRomajiToken } from '../lyrics/romaji';
 import type { LyricResolution } from '../lyrics/types';
+import { MAX_CURVE_SEMITONES } from '../pitch/curve';
 import { PROJECT_VERSION, type Note, type Project } from '../project/types';
 import { HARD_DURATION_SECONDS, SOFT_DURATION_SECONDS, validateProject } from '../project/validate';
 import { secondsAtTick } from '../time/tempoMap';
 import { APP_VERSION } from '../../version';
 import type { AppWarning } from '../warnings';
+import { buildUstPitchCurve, type UstPitchData } from './pitch';
 import { MAX_UNSUPPORTED_SAMPLES, type ImportReport, type UnsupportedLyricSample } from './report';
 import type { ParsedUst, UstNote } from './types';
 
@@ -142,8 +144,18 @@ export function convertUst(
   let longVowelNotes = 0;
   let localTempos = 0;
   let skippedNotes = 0;
+  let pitchCurves = 0;
+  let pitchMode1 = 0;
+  let pitchMode2 = 0;
+  let pitchSimplified = 0;
+  let pitchClamped = 0;
+  let pitchSkipped = 0;
+  let pitchFlat = 0;
+  let pitchMalformed = 0;
 
   const soundingEnds = new Set<number>();
+  /** 音符 id → 音高数据；曲线在裁剪/合并之后按最终时值生成。 */
+  const pitchByNoteId = new Map<string, UstPitchData>();
 
   parsed.notes.forEach((ustNote: UstNote) => {
     const startTick = cursor;
@@ -216,6 +228,9 @@ export function convertUst(
       velocity: velocityOf(ustNote.intensity),
     };
 
+    // 只有会发声的音符才写音高曲线（静音音符上的曲线不会生效）。
+    let noteSounds = false;
+
     if (resolution.kind === 'silent' && resolution.reason === 'sokuon') {
       sokuonNotes += 1;
       silentNotes += 1;
@@ -232,6 +247,7 @@ export function convertUst(
       if (token === 'ー') longVowelNotes += 1;
       if (hasPrevious) {
         soundingNotes += 1;
+        noteSounds = true;
         warnings.push({
           code: token === 'ー' ? 'UST_LYRIC_LONGVOWEL' : 'UST_LYRIC_PLUS',
           severity: 'warning',
@@ -256,6 +272,7 @@ export function convertUst(
     } else if (resolution.kind === 'syllable' && resolution.source === 'placeholder') {
       emptyLyrics += 1;
       soundingNotes += 1;
+      noteSounds = true;
       warnings.push({
         code: 'UST_LYRIC_EMPTY',
         severity: 'warning',
@@ -264,6 +281,12 @@ export function convertUst(
       });
     } else if (resolution.kind === 'syllable') {
       soundingNotes += 1;
+      noteSounds = true;
+    }
+
+    if (noteSounds && note.velocity > 0 && ustNote.pitch !== null) {
+      pitchByNoteId.set(note.id, ustNote.pitch);
+      pitchMalformed += ustNote.pitch.malformed;
     }
 
     notes.push(note);
@@ -318,6 +341,41 @@ export function convertUst(
     });
   }
   skippedNotes = parsed.skippedNotes + (parsed.notes.length - created - rests - mergedNotes);
+
+  // 音高曲线：按最终（裁剪/合并后）时长换算 progress，再写回音符。
+  for (const note of trimmed.notes) {
+    const pitch = pitchByNoteId.get(note.id);
+    if (!pitch) continue;
+    const result = buildUstPitchCurve(pitch, note.length);
+    if (result.kind === 'curve') {
+      note.pitchCurve = result.curve;
+      pitchCurves += 1;
+      if (result.source === 'mode2') pitchMode2 += 1;
+      else pitchMode1 += 1;
+      if (result.simplified) pitchSimplified += 1;
+      if (result.clamped) pitchClamped += 1;
+    } else if (result.kind === 'flat') {
+      pitchFlat += 1;
+    } else {
+      pitchSkipped += 1;
+    }
+  }
+  if (pitchClamped > 0) {
+    warnings.push({
+      code: 'UST_PITCH_CLAMPED',
+      severity: 'warning',
+      message: `有 ${pitchClamped} 个音符的音高曲线超出 ±${MAX_CURVE_SEMITONES} 半音，已钳制`,
+      details: { count: pitchClamped },
+    });
+  }
+  if (pitchSkipped > 0) {
+    warnings.push({
+      code: 'UST_PITCH_SKIPPED',
+      severity: 'info',
+      message: `有 ${pitchSkipped} 个音符的音高数据无法使用，已跳过`,
+      details: { count: pitchSkipped },
+    });
+  }
 
   const projectTitle = buildTitle(parsed.settings.projectName, fileName);
   const project: Project = {
@@ -394,6 +452,14 @@ export function convertUst(
       emptyLyrics,
       sokuonNotes,
       longVowelNotes,
+      pitchCurves,
+      pitchMode1,
+      pitchMode2,
+      pitchSimplified,
+      pitchClamped,
+      pitchSkipped,
+      pitchFlat,
+      pitchMalformed,
     },
     warnings: dedupe(warnings),
     errors: dedupe(errors),

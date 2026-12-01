@@ -1,4 +1,5 @@
 import type { AppWarning } from '../warnings';
+import type { UstPitchData } from './pitch';
 
 /** UST 导入的编码选项。 */
 export type UstEncoding = 'auto' | 'utf-8' | 'shift_jis' | 'utf-16le' | 'utf-16be';
@@ -23,6 +24,8 @@ export interface UstNote {
   intensity: number;
   /** 该音符起点生效的局部 BPM，null 表示继承。 */
   tempo: number | null;
+  /** 解析出的音高数据（Mode 1 / Mode 2）；未出现音高字段时为 null。 */
+  pitch: UstPitchData | null;
 }
 
 export interface ParsedUst {

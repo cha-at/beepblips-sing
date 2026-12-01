@@ -1,12 +1,9 @@
 import type { AppWarning } from '../warnings';
+import { readUstPitch } from './pitch';
 import type { ParsedUst, UstNote, UstSettings } from './types';
 
-/** 本版明确忽略、但会统计次数的表情/引擎字段。 */
+/** 本版明确忽略、但会统计次数的表情/引擎字段（音高字段已导入，见 ./pitch）。 */
 const IGNORED_FIELDS = new Set([
-  'PBS',
-  'PBW',
-  'PBY',
-  'PBM',
   'VBR',
   'Envelope',
   'PreUtterance',
@@ -16,6 +13,20 @@ const IGNORED_FIELDS = new Set([
   'Modulation',
   'Flags',
 ]);
+
+/** 音符段的音高键 → NoteDraft 字段。 */
+const PITCH_FIELD_KEYS: Record<
+  string,
+  'pbs' | 'pbw' | 'pby' | 'pitchBend' | 'pitches' | 'piches' | 'pbStart'
+> = {
+  PBS: 'pbs',
+  PBW: 'pbw',
+  PBY: 'pby',
+  PITCHBEND: 'pitchBend',
+  PITCHES: 'pitches',
+  PICHES: 'piches',
+  PBSTART: 'pbStart',
+};
 
 /** [#SETTING] 中不报告、直接忽略的运行配置。 */
 const SILENT_SETTING_KEYS = new Set([
@@ -68,6 +79,14 @@ interface NoteDraft {
   intensity: number | null;
   tempo: number | null;
   seenKeys: Set<string>;
+  /** 音高字段原文；解析延后到 flushNote（需要该音符生效的 BPM）。 */
+  pbs: string | null;
+  pbw: string | null;
+  pby: string | null;
+  pitchBend: string | null;
+  pitches: string | null;
+  piches: string | null;
+  pbStart: string | null;
 }
 
 /**
@@ -85,6 +104,8 @@ export function parseUst(text: string, options: { fileName?: string } = {}): Par
   const notes: UstNote[] = [];
 
   let duplicateKeys = 0;
+  /** 最近一个局部 Tempo，用于换算音高毫秒；null 表示沿用 [#SETTING] 的全局速度。 */
+  let inheritedTempo: number | null = null;
   let skippedNotes = 0;
   let unknownLines = 0;
   let hasTrackEnd = false;
@@ -205,6 +226,11 @@ export function parseUst(text: string, options: { fileName?: string } = {}): Par
       );
     }
 
+    // 音高数据以毫秒记录，需要该音符生效的 BPM 才能换成 tick。
+    const effectiveBpm = current.tempo ?? inheritedTempo ?? settings.tempo;
+    if (current.tempo !== null) inheritedTempo = current.tempo;
+    const msPerTick = effectiveBpm > 0 ? 60000 / (effectiveBpm * 480) : 0;
+
     notes.push({
       order: current.order,
       section: current.section,
@@ -213,6 +239,18 @@ export function parseUst(text: string, options: { fileName?: string } = {}): Par
       noteNum,
       intensity,
       tempo: current.tempo,
+      pitch: readUstPitch(
+        {
+          pbs: current.pbs,
+          pbw: current.pbw,
+          pby: current.pby,
+          pitchBend: current.pitchBend,
+          pitches: current.pitches,
+          piches: current.piches,
+          pbStart: current.pbStart,
+        },
+        msPerTick,
+      ),
     });
   };
 
@@ -277,6 +315,13 @@ export function parseUst(text: string, options: { fileName?: string } = {}): Par
           intensity: null,
           tempo: null,
           seenKeys: new Set<string>(),
+          pbs: null,
+          pbw: null,
+          pby: null,
+          pitchBend: null,
+          pitches: null,
+          piches: null,
+          pbStart: null,
         };
         noteSectionCount += 1;
         continue;
@@ -403,6 +448,22 @@ export function parseUst(text: string, options: { fileName?: string } = {}): Par
           }
           break;
         }
+        case 'PBS':
+        case 'PBW':
+        case 'PBY':
+        case 'PITCHBEND':
+        case 'PITCHES':
+        case 'PICHES':
+        case 'PBSTART': {
+          // 音高字段只存原文，毫秒换算在 flushNote 里做（需要该音符生效的 BPM）。
+          const field = PITCH_FIELD_KEYS[keyUpper];
+          if (field) record[field] = value;
+          break;
+        }
+        case 'PBM':
+        case 'PBTYPE':
+          // PBM 点间形状按直线近似；PBType 本版统一按同名键读取，两者都不参与计算。
+          break;
         case 'TEMPO': {
           const parsed = parseNumber(value);
           if (parsed === null || parsed < MIN_BPM || parsed > MAX_BPM) {
